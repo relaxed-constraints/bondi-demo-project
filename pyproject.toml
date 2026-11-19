@@ -6,12 +6,11 @@ description = "A starting point for reproducible document database experiments w
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "yanex==0.7.0",
-    "pymongo>=4.13,<5",
+    "yanex>=0.7.0",
     "pandas>=3.1.0",
     "matplotlib>=3.11.2",
     "ipykernel>=7.4.0",
-    "bondi==0.3.8",
+    "bondi>=0.3.8",
 ]
 
 [build-system]

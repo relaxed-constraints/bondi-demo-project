@@ -3,6 +3,7 @@
 from time import monotonic
 
 import yanex
+from bondi.workload import Workload
 from pymongo import MongoClient
 
 from bondi_demo.workload import generate_workload
@@ -16,7 +17,8 @@ def main():
     manifest = yanex.load_artifact("dataset_manifest.json")
     database, collection = manifest["namespace"].split(".", 1)
 
-    # Generate the workload with our `generate_workload()` helper, defined in src/bondi_demo/workload.py
+    # Generate the workload with our `generate_workload()` helper, passing a pymongo Collection object
+    # and all yanex parameters
     started = monotonic()
     with MongoClient(manifest["uri"], serverSelectionTimeoutMS=10000) as client:
         workload, patterns = generate_workload(client[database][collection], **yanex.get_params())
@@ -24,8 +26,8 @@ def main():
     for i, pattern in enumerate(patterns):
         print(f"> Pattern {i}: {pattern}")
 
-    # We use a custom `saver` function to call the workload's `save` method
-    yanex.save_artifact(workload, "workload.jsonl", saver=lambda obj, path: obj.save(path))
+    # We save the workload as artifact using the Workload's `save` method
+    yanex.save_artifact(workload, "workload.jsonl", saver=Workload.save)
 
     # For the patterns, we serialize them as a list of dictionaries and save as `.jsonl` format.
     yanex.save_artifact([p.to_dict() for p in patterns], "patterns.jsonl")

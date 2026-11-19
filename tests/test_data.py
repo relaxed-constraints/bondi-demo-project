@@ -1,87 +1,67 @@
-"""Verify demo policy around BONDI's source reader and database writer."""
+"""Verify the EV loader's BONDI arguments and record-count validation."""
 
 from unittest.mock import MagicMock, patch
 
 import pytest
-from bondi import MongoConnection
 from bondi.data import LoadDataResult
+from bondi.deployment import Deployment
 from bondi.mongodb import MongoCollectionRef
 
 from bondi_demo import data
 
-URI = "mongodb://localhost:27126"
+DATABASE = "custom_demo"
+COLLECTION = "vehicles.snapshot"
 
 
 @pytest.fixture
 def loading():
-    client = MagicMock()
-    database = client.__enter__.return_value[data.DATABASE]
-    database.list_collection_names.return_value = []
-    database[data.COLLECTION].count_documents.return_value = 3
-    receipt = LoadDataResult("mongodb", destinations={f"{data.DATABASE}.{data.COLLECTION}": 3})
-    with (
-        patch.object(data, "MongoClient", return_value=client) as connect,
-        patch.object(data, "load_hf_dataset", return_value=receipt) as load,
-    ):
-        yield database, connect, load
+    deployment = MagicMock(spec=Deployment)
+    receipt = LoadDataResult(
+        "mongodb", destinations={f"{DATABASE}.{COLLECTION}": data.EXPECTED_RECORDS}
+    )
+    with patch.object(data, "load_hf_dataset", autospec=True, return_value=receipt) as load:
+        yield deployment, load
 
 
-def test_bondi_receives_source_and_destination(loading):
-    database, connect, load = loading
-    assert data.load_dataset(URI, batch_size=2, expected_records=3) == 3
+@pytest.mark.parametrize("reset,mode", [(False, "create"), (True, "replace")])
+def test_bondi_receives_source_and_destination(loading, reset, mode):
+    deployment, load = loading
+    assert (
+        data.load_ev_dataset(deployment, DATABASE, COLLECTION, reset=reset) == data.EXPECTED_RECORDS
+    )
     load.assert_called_once_with(
         data.DATASET_REPO,
-        target=MongoConnection(URI),
-        collection=MongoCollectionRef(data.DATABASE, data.COLLECTION),
+        target=deployment,
+        collection=MongoCollectionRef(DATABASE, COLLECTION),
         dataset="electric_vehicles",
         split="train",
-        streaming=False,
-        json_mode="plain",
-        mode="create",
-        batch_size=2,
+        mode=mode,
+        batch_size=data.BATCH_SIZE,
     )
-    database.drop_collection.assert_not_called()
-    database.create_collection.assert_not_called()
-    connect.return_value.__exit__.assert_called_once()
 
 
-def test_existing_collection_requires_explicit_reset(loading):
-    database, _, load = loading
-    database.list_collection_names.return_value = [data.COLLECTION]
-    with pytest.raises(ValueError, match="already exists"):
-        data.load_dataset(URI)
-    database.drop_collection.assert_not_called()
-    database.create_collection.assert_not_called()
-    load.assert_not_called()
-    data.load_dataset(URI, expected_records=3, reset=True)
-    database.drop_collection.assert_called_once_with(data.COLLECTION)
-
-
-@pytest.mark.parametrize("failure", [RuntimeError("write failed"), KeyboardInterrupt()])
-def test_load_failure_or_interruption_removes_partial_import(loading, failure):
-    database, _, load = loading
-    load.side_effect = failure
-    with pytest.raises(type(failure)):
-        data.load_dataset(URI)
-    database.drop_collection.assert_called_once_with(data.COLLECTION)
-
-
-@pytest.mark.parametrize("expected,observed", [(4, 3), (3, 2)])
-def test_wrong_count_removes_import(loading, expected, observed):
-    database, _, _ = loading
-    database[data.COLLECTION].count_documents.return_value = observed
-    with pytest.raises(ValueError, match="Expected"):
-        data.load_dataset(URI, expected_records=expected)
-    database.drop_collection.assert_called_once_with(data.COLLECTION)
+def test_default_mode_requires_a_new_collection(loading):
+    deployment, load = loading
+    data.load_ev_dataset(deployment, DATABASE, COLLECTION)
+    assert load.call_args.kwargs["mode"] == "create"
 
 
 @pytest.mark.parametrize(
-    "option,value",
-    [("batch_size", 0), ("batch_size", True), ("expected_records", 0), ("expected_records", True)],
+    "failure",
+    [ValueError("collection already exists"), RuntimeError("write failed"), KeyboardInterrupt()],
 )
-def test_invalid_options_do_not_load_or_connect(loading, option, value):
-    _, connect, load = loading
-    with pytest.raises(ValueError):
-        data.load_dataset(URI, **{option: value})
-    load.assert_not_called()
-    connect.assert_not_called()
+def test_bondi_failures_propagate(loading, failure):
+    deployment, load = loading
+    load.side_effect = failure
+    with pytest.raises(type(failure)) as raised:
+        data.load_ev_dataset(deployment, DATABASE, COLLECTION)
+    assert raised.value is failure
+    load.assert_called_once()
+
+
+@pytest.mark.parametrize("count", [0, data.EXPECTED_RECORDS - 1, data.EXPECTED_RECORDS + 1])
+def test_wrong_insert_count_is_rejected(loading, count):
+    deployment, load = loading
+    load.return_value = LoadDataResult("mongodb", destinations={f"{DATABASE}.{COLLECTION}": count})
+    with pytest.raises(ValueError, match=rf"Expected {data.EXPECTED_RECORDS} records"):
+        data.load_ev_dataset(deployment, DATABASE, COLLECTION)

@@ -61,19 +61,14 @@ def test_warmup_excluded_and_failures_retained(workload):
 
 @pytest.mark.parametrize("failed", [False, True])
 def test_experiment_saves_measurements_before_reporting(workload, failed, tmp_path):
-    dependency = MagicMock()
-    dependency.load_artifact.return_value = workload
     rows = [{"repetition": 0, "elapsed_ms": 5, "status": "error" if failed else "success"}]
     with (
-        patch.object(yanex, "get_dependency", return_value=dependency),
+        patch.object(yanex, "assert_dependency") as assert_dependency,
         patch.object(
             yanex,
             "load_artifact",
-            return_value={
-                "uri": "mongodb://localhost",
-                "namespace": "demo.cars",
-            },
-        ),
+            side_effect=[workload, {"uri": "mongodb://localhost", "namespace": "demo.cars"}],
+        ) as load_artifact,
         patch.object(
             yanex,
             "get_params",
@@ -88,7 +83,7 @@ def test_experiment_saves_measurements_before_reporting(workload, failed, tmp_pa
         patch.object(yanex, "save_artifact") as save,
         patch.object(yanex, "log_metrics") as log,
         patch("bondi.create_indexes", return_value={"cars": []}) as create,
-        patch("bondi_demo.benchmark.benchmark_workload", return_value=rows),
+        patch("bondi_demo.benchmark.benchmark_workload", return_value=rows) as benchmark,
     ):
         script = Path(__file__).resolve().parents[1] / "experiments/benchmark.py"
         if failed:
@@ -98,6 +93,19 @@ def test_experiment_saves_measurements_before_reporting(workload, failed, tmp_pa
         else:
             runpy.run_path(str(script), run_name="__main__")
             assert log.call_args.args[0]["median_workload_ms"] == 5
+        assert_dependency.assert_called_once_with("workload.py", "workload")
+        assert load_artifact.call_args_list == [
+            call("workload.jsonl", loader=Workload.load),
+            call("dataset_manifest.json"),
+        ]
+        benchmark.assert_called_once_with(
+            "mongodb://localhost",
+            workload,
+            warmups=0,
+            repetitions=1,
+            timeout_seconds=60,
+            verbose=True,
+        )
         saved_indexes = save.call_args_list[0]
         assert saved_indexes.args[1] == "indexes.json"
         saved_indexes.kwargs["saver"](saved_indexes.args[0], tmp_path / "indexes.json")

@@ -16,9 +16,7 @@ def main():
     # Next we load the workload and dataset manifest
     # Yanex will search through the dependency chain for the required artifacts
     workload = yanex.load_artifact("workload.jsonl", loader=Workload.load)
-    manifest = yanex.load_artifact(
-        "dataset_manifest.json"
-    )  # loaded from the prepare_db.py experiment
+    manifest = yanex.load_artifact("dataset_manifest.json")
 
     database, collection = manifest["namespace"].split(".", 1)
 
@@ -33,7 +31,7 @@ def main():
 
     # Bind the selected scenario to the collection recorded by preparation.
     indexes = IndexSet.from_dict({collection: params["indexes"][params["index_set"]]})
-    yanex.save_artifact(indexes, "indexes.json", saver=lambda obj, path: obj.save(path))
+    yanex.save_artifact(indexes, "indexes.json", saver=IndexSet.save)
 
     # Index creation is setup, not part of the measured query execution time.
     names = create_indexes(
@@ -44,6 +42,7 @@ def main():
     for index in indexes[collection]:
         print(f"  {index}")
 
+    # run the benchmark
     rows = benchmark_workload(
         manifest["uri"],
         workload,
