@@ -1,4 +1,4 @@
-# Step 1: General Information
+# Overview
 
 On this page we introduce the dataset and some general concepts related to the project.
 
@@ -41,7 +41,7 @@ The next step [2_preparation.md](2_preparation.md) will guide you through settin
 
 ## Reusable code and experiments
 
-This repo is organised as a proper Python package, with reusable core functionality as pure Python functions placed under the `src/` directory, with several "consumers" that make use of this core functionality, such as experiments, notebooks, and tests.
+This repo is organised as a Python package, with reusable core functionality as pure Python functions placed under the `src/` directory, with several "consumers" that make use of this core functionality, such as experiments, notebooks, and tests.
 
 ```mermaid
 
@@ -64,7 +64,9 @@ This separation is good software engineering practice, because you may want to r
 
 Try to avoid implementing additional functionality directly in the experiment scripts or notebooks. Instead, place reusable logic in the `src/` directory as helper functions or classes that can be imported and used across different layers.
 
-## Yanex Experiment Graph
+## Yanex
+
+[Yanex](https://relaxed-constraints.github.io/yanex/) is a tool for managing experiments and tracking and analysing their results. It allows you to run scripts with specific configurations, record the outputs, and maintain a history of experiments.
 
 Yanex experiments can depend on each other (see [Dependencies](https://github.com/rueckstiess/yanex/blob/main/docs/dependencies.md) in the Yanex documentation). This allows you to package complex experiment workflows into pipelines or chains of experiments. 
 

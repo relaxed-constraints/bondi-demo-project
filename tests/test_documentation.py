@@ -14,7 +14,7 @@ def test_shared_defaults_keep_project_specific_features():
     config = config_module.parse_config(str(ROOT / "mkdocs.yml"))
     tutorials = next(item["children"] for item in config["nav"] if item["title"] == "Tutorials")
     assert [item["url"] for item in tutorials] == [
-        "1_general.md",
+        "1_overview.md",
         "2_preparation.md",
         "3_workload.md",
         "4_benchmark.md",

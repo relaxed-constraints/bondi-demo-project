@@ -19,6 +19,7 @@ def main():
     manifest = yanex.load_artifact("dataset_manifest.json")
 
     database, collection = manifest["namespace"].split(".", 1)
+    connection = MongoConnection(manifest["uri"])
 
     # Load the parameters from the config file
     params = yanex.get_params()
@@ -34,9 +35,7 @@ def main():
     yanex.save_artifact(indexes, "indexes.json", saver=IndexSet.save)
 
     # Index creation is setup, not part of the measured query execution time.
-    names = create_indexes(
-        MongoConnection(manifest["uri"]), database=database, indexes=indexes, replace=True
-    )
+    names = create_indexes(connection, database=database, indexes=indexes, replace=True)
     yanex.save_artifact(names, "index_names.json")
     print(f"> Applied indexes for index set '{params['index_set']}'")
     for index in indexes[collection]:
@@ -44,7 +43,7 @@ def main():
 
     # run the benchmark
     rows = benchmark_workload(
-        manifest["uri"],
+        connection,
         workload,
         warmups=params["warmups"],
         repetitions=params["repetitions"],

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Upgrade to BONDI `>=0.4.3,<0.5.0`. Pass `MongoConnection` settings through
+  EV loading and benchmarking helpers, use executor `from_connection()`, and
+  use the workload generator's `collection=` argument.
+
 - Upgrade relcon-docs to 0.1.7 and apply shared Markdown defaults, including SmartSymbols arrows.
 
 - Inherit shared image lightboxes and allow relcon-docs updates within

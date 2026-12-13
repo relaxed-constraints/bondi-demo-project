@@ -13,12 +13,12 @@ nav:
   - Quickstart: quickstart.md
 - User guide: user-guide.md
 - Tutorials:
-  - Overview: 1_general.md
+  - Overview: 1_overview.md
   - Prepare data: 2_preparation.md
   - Generate workloads: 3_workload.md
   - Benchmark indexes: 4_benchmark.md
   - Analyse results: 5_analysis.md
-- Reference: reference.md
+- API Reference: reference.md
 - Results: results.md
 - Development:
   - Contributing: development.md

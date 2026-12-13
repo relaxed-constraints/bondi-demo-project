@@ -1,13 +1,13 @@
-# Step 2: prepare your database
+# Prepare your database
 
 ## What we will do
 
 We will use BONDI's deployment API to deploy a local MongoDB instance, then download and insert the [electric vehicles
-dataset](./1_general.md#dataset) into it.
+dataset](./1_overview.md#dataset) into it.
 
 ## Before starting
 
-Make sure you have installed Docker and have gone through the Python environment setup for this project, as described in the [README](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/README.md#setup).
+Make sure you have installed Docker and have gone through the Python environment setup for this project, as described under [Installation](installation.md).
 
 ## Read these three files
 
@@ -19,16 +19,17 @@ Make sure you have installed Docker and have gone through the Python environment
 
 ### 1. Data loading helper
 
-`load_dataset(uri, ...)` in `src/bondi_demo/data.py` calls BONDI's
-`load_hf_dataset()` for the `electric_vehicles` configuration and `train` split.
-BONDI handles downloading, source decoding, batching and writes; the helper
-checks the acknowledged writes and final collection count. The demo uses the
-repository's current default revision, without a revision pin or checksum check.
+`load_ev_dataset(connection, database, collection, ...)` in `src/bondi_demo/data.py`
+accepts a `MongoConnection`, such as `deployment.connection`, and calls BONDI's
+`load_hf_dataset(connection=..., collection=MongoCollectionRef(...))` for the
+`electric_vehicles` configuration and `train` split. BONDI handles downloading,
+source decoding, batching and writes; the helper checks that BONDI reports the
+expected 189,010 acknowledged writes. The demo uses the repository's current
+default revision, without a revision pin or checksum check.
 
-The helper keeps the demo's existing safety policy: an existing collection requires
-`reset=True`, which drops that collection and its indexes before loading. A failed
-or interrupted import removes the partial collection. BONDI itself reports partial
-writes without rolling them back; this cleanup is specific to the demo. Do not run
+By default, loading requires an empty collection. With `reset=True`, BONDI replaces
+its documents while preserving indexes. Failed or interrupted imports can leave
+partial writes; the helper does not remove them or roll them back. Do not run
 preparation concurrently on the same database.
 
 BONDI uses the Hugging Face cache (`streaming=False`). JSON is read in plain mode. Rows without `_id`
@@ -47,7 +48,7 @@ The experiment script is under `experiments/prepare_db.py` and makes use of the 
 
 1. **Reading yanex parameters** (further reading: [Parameter Access](https://github.com/rueckstiess/yanex/blob/main/docs/run-api.md#parameter-access) documentation or the Yanex examples [1 Basic Usage](https://github.com/rueckstiess/yanex/blob/main/examples/cli/01_basic_usage/README.md) and [2 Configuration Files](https://github.com/rueckstiess/yanex/blob/main/examples/cli/02_config_files/README.md))
 2. **Deploying MongoDB** using BONDI's deployment API (further reading: [BONDI Deployment](https://relaxed-constraints.github.io/bondi/deployment/))
-3. **Loading the dataset** with `load_dataset()`, which delegates downloading and loading to BONDI.
+3. **Loading the dataset** with `load_ev_dataset(deployment.connection, ...)`, which delegates downloading and loading to BONDI.
 4. **Verifying the import** contains the expected 189,010 documents.
 5. **Saving a manifest artifact** to keep track of the dataset import and other relevant experiment metadata (further reading: [yanex.save_artifact()](https://github.com/rueckstiess/yanex/blob/main/docs/run-api.md#yanexsave_artifactobj-filename-savernone)
 

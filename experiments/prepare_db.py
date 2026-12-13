@@ -19,7 +19,7 @@ def main():
     # load the EV dataset into the specified MongoDB collection
     print(f"> Loading {data.DATASET_CONFIG} from Hugging Face {data.DATASET_REPO}")
 
-    count = data.load_ev_dataset(deployment, database, collection, reset=reset)
+    count = data.load_ev_dataset(deployment.connection, database, collection, reset=reset)
     print(f"> Imported {count} records into {database}.{collection}")
 
     manifest = {

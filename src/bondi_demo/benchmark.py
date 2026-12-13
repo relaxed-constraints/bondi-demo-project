@@ -1,11 +1,12 @@
 """Measure a saved workload, independently of Yanex."""
 
+from bondi import MongoConnection
 from bondi.mongodb import MongoExecutor
 from bondi.workload import Workload
 
 
 def benchmark_workload(
-    uri: str,
+    connection: MongoConnection,
     workload: Workload,
     *,
     warmups: int = 1,
@@ -19,7 +20,7 @@ def benchmark_workload(
     Warm-up passes are excluded; measured failures are retained for inspection.
 
     Args:
-        uri: The MongoDB connection URI.
+        connection: BONDI connection settings for the MongoDB instance.
         workload: The workload to benchmark.
         warmups: The number of warm-up passes to execute before measurement.
         repetitions: The number of measured repetitions to execute.
@@ -42,8 +43,8 @@ def benchmark_workload(
 
     rows = []
 
-    with MongoExecutor.from_uri(
-        uri,
+    with MongoExecutor.from_connection(
+        connection,
         concurrency=1,
         continue_on_error=True,
         timeout_seconds=timeout_seconds,

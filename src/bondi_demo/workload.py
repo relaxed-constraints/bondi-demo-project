@@ -44,7 +44,7 @@ def generate_workload(
 
     # generate a random workload
     generator = MongoWorkloadGenerator(
-        target=MongoCollectionRef(collection.database.name, collection.name),
+        collection=MongoCollectionRef(collection.database.name, collection.name),
         schema=schema,
         config=MongoGenerationConfig(
             min_predicates=min_predicates,

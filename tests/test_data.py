@@ -1,10 +1,10 @@
 """Verify the EV loader's BONDI arguments and record-count validation."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
+from bondi import MongoConnection
 from bondi.data import LoadDataResult
-from bondi.deployment import Deployment
 from bondi.mongodb import MongoCollectionRef
 
 from bondi_demo import data
@@ -15,23 +15,23 @@ COLLECTION = "vehicles.snapshot"
 
 @pytest.fixture
 def loading():
-    deployment = MagicMock(spec=Deployment)
+    connection = MongoConnection("mongodb://example", username="researcher", password="p@ss:/%")
     receipt = LoadDataResult(
         "mongodb", destinations={f"{DATABASE}.{COLLECTION}": data.EXPECTED_RECORDS}
     )
     with patch.object(data, "load_hf_dataset", autospec=True, return_value=receipt) as load:
-        yield deployment, load
+        yield connection, load
 
 
 @pytest.mark.parametrize("reset,mode", [(False, "create"), (True, "replace")])
 def test_bondi_receives_source_and_destination(loading, reset, mode):
-    deployment, load = loading
+    connection, load = loading
     assert (
-        data.load_ev_dataset(deployment, DATABASE, COLLECTION, reset=reset) == data.EXPECTED_RECORDS
+        data.load_ev_dataset(connection, DATABASE, COLLECTION, reset=reset) == data.EXPECTED_RECORDS
     )
     load.assert_called_once_with(
         data.DATASET_REPO,
-        target=deployment,
+        connection=connection,
         collection=MongoCollectionRef(DATABASE, COLLECTION),
         dataset="electric_vehicles",
         split="train",
@@ -41,8 +41,8 @@ def test_bondi_receives_source_and_destination(loading, reset, mode):
 
 
 def test_default_mode_requires_a_new_collection(loading):
-    deployment, load = loading
-    data.load_ev_dataset(deployment, DATABASE, COLLECTION)
+    connection, load = loading
+    data.load_ev_dataset(connection, DATABASE, COLLECTION)
     assert load.call_args.kwargs["mode"] == "create"
 
 
@@ -51,17 +51,17 @@ def test_default_mode_requires_a_new_collection(loading):
     [ValueError("collection already exists"), RuntimeError("write failed"), KeyboardInterrupt()],
 )
 def test_bondi_failures_propagate(loading, failure):
-    deployment, load = loading
+    connection, load = loading
     load.side_effect = failure
     with pytest.raises(type(failure)) as raised:
-        data.load_ev_dataset(deployment, DATABASE, COLLECTION)
+        data.load_ev_dataset(connection, DATABASE, COLLECTION)
     assert raised.value is failure
     load.assert_called_once()
 
 
 @pytest.mark.parametrize("count", [0, data.EXPECTED_RECORDS - 1, data.EXPECTED_RECORDS + 1])
 def test_wrong_insert_count_is_rejected(loading, count):
-    deployment, load = loading
+    connection, load = loading
     load.return_value = LoadDataResult("mongodb", destinations={f"{DATABASE}.{COLLECTION}": count})
     with pytest.raises(ValueError, match=rf"Expected {data.EXPECTED_RECORDS} records"):
-        data.load_ev_dataset(deployment, DATABASE, COLLECTION)
+        data.load_ev_dataset(connection, DATABASE, COLLECTION)

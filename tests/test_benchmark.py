@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 import yanex
-from bondi import FieldIndex, IndexSet
+from bondi import FieldIndex, IndexSet, MongoConnection
 from bondi.execution import ExecutionResult
 from bondi.mongodb import MongoCollectionRef, MongoFindQuery
 from bondi.workload import Workload, WorkloadEntry
@@ -48,14 +48,17 @@ def test_warmup_excluded_and_failures_retained(workload):
         [ExecutionResult(5, row_count=2)],
         [ExecutionResult(10, error=TimeoutError("too slow"))],
     ]
-    with patch("bondi_demo.benchmark.MongoExecutor.from_uri") as connect:
+    connection = MongoConnection("mongodb://localhost", username="researcher", password="p@ss:/%")
+    with patch("bondi_demo.benchmark.MongoExecutor.from_connection", autospec=True) as connect:
         connect.return_value.__enter__.return_value = executor
-        rows = benchmark_workload("mongodb://localhost", workload, repetitions=2)
+        rows = benchmark_workload(connection, workload, repetitions=2)
     assert [row["elapsed_ms"] for row in rows] == [5, 10]
     assert [row["status"] for row in rows] == ["success", "timeout"]
     assert rows[1]["error"] == "too slow"
     assert rows[0]["pattern_id"] == 0
-    assert connect.call_args.kwargs["concurrency"] == 1
+    connect.assert_called_once_with(
+        connection, concurrency=1, continue_on_error=True, timeout_seconds=60
+    )
     connect.return_value.__exit__.assert_called_once()
 
 
@@ -98,14 +101,18 @@ def test_experiment_saves_measurements_before_reporting(workload, failed, tmp_pa
             call("workload.jsonl", loader=Workload.load),
             call("dataset_manifest.json"),
         ]
+        connection = create.call_args.args[0]
+        assert isinstance(connection, MongoConnection)
+        assert connection.uri == "mongodb://localhost"
         benchmark.assert_called_once_with(
-            "mongodb://localhost",
+            connection,
             workload,
             warmups=0,
             repetitions=1,
             timeout_seconds=60,
             verbose=True,
         )
+        assert benchmark.call_args.args[0] is connection
         saved_indexes = save.call_args_list[0]
         assert saved_indexes.args[1] == "indexes.json"
         saved_indexes.kwargs["saver"](saved_indexes.args[0], tmp_path / "indexes.json")

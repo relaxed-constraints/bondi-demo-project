@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import yanex
+from bondi import MongoConnection
 
 from bondi_demo import data
 
@@ -17,6 +18,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "experiments" / "prepare_db.py"
 def test_manifest_only_saved_after_success(fail, reset):
     deployment = MagicMock(uri="mongodb://127.0.0.1:27019/", image="mongo:test")
     deployment.name = "bondi-demo"
+    deployment.connection = MongoConnection(deployment.uri)
     with (
         patch.object(
             yanex,
@@ -58,7 +60,7 @@ def test_manifest_only_saved_after_success(fail, reset):
             )
             metrics.assert_called_once_with({"imported_records": data.EXPECTED_RECORDS})
         importer.assert_called_once_with(
-            deployment, "custom_demo", "vehicles.snapshot", reset=reset
+            deployment.connection, "custom_demo", "vehicles.snapshot", reset=reset
         )
         deploy.assert_called_once_with("bondi-demo", port=27019)
         deployment.stop.assert_not_called()

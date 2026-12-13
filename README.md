@@ -179,7 +179,7 @@ Tool documentation: [pytest](https://docs.pytest.org/en/stable/getting-started.h
 
 There's a guided learning path for understanding this project, available under the `docs/` directory. Each step has a corresponding markdown file explaining the task and how to complete it. We recommend you go through them one by one. 
 
-1. **General information** ([1_general.md](docs/1_general.md)) Some background and overview of the project,
+1. **General information** ([1_overview.md](docs/1_overview.md)) Some background and overview of the project,
    dataset and the code structure in this repository.
 2. **Prepare the database** ([2_preparation.md](docs/2_preparation.md)): start a MongoDB instance locally using BONDI's 
    deployment API, download the dataset, import it, and record its provenance in a Yanex experiment.

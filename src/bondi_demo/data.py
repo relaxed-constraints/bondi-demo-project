@@ -1,7 +1,7 @@
 """Download the EV dataset into a MongoDB collection."""
 
+from bondi import MongoConnection
 from bondi.data import load_hf_dataset
-from bondi.deployment import Deployment
 from bondi.mongodb import MongoCollectionRef
 
 DATASET_REPO = "origami-ml/jsynth-data"
@@ -12,7 +12,7 @@ BATCH_SIZE = 1000
 
 
 def load_ev_dataset(
-    deployment: Deployment,
+    connection: MongoConnection,
     database: str,
     collection: str,
     *,
@@ -21,24 +21,24 @@ def load_ev_dataset(
     """Load the EV training split through BONDI and verify its reported count.
 
     Args:
-        deployment: BONDI deployment for the destination server.
+        connection: BONDI connection settings for the destination MongoDB instance.
         database: Name of the MongoDB database to use.
         collection: Name of the MongoDB collection to use.
-        reset: Whether to drop the existing demo collection and its indexes before
-            loading. Defaults to False, which refuses an existing collection.
+        reset: Replace existing documents while preserving indexes when True.
+            Defaults to False, which requires an empty collection.
 
     Returns:
         The number of inserted records reported by BONDI, verified against
         EXPECTED_RECORDS (189010).
 
     Raises:
-        ValueError: If the demo collection exists and reset is False, or BONDI's
+        ValueError: If the demo collection is nonempty and reset is False, or BONDI's
             reported insertion count does not match EXPECTED_RECORDS.
     """
 
     result = load_hf_dataset(
         DATASET_REPO,
-        target=deployment,
+        connection=connection,
         collection=MongoCollectionRef(database, collection),
         dataset=DATASET_CONFIG,
         split=DATASET_SPLIT,
