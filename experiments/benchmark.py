@@ -16,36 +16,33 @@ def main():
     # Next we load the workload and dataset manifest
     # Yanex will search through the dependency chain for the required artifacts
     workload = yanex.load_artifact("workload.jsonl", loader=Workload.load)
-    manifest = yanex.load_artifact(
-        "dataset_manifest.json"
-    )  # loaded from the prepare_db.py experiment
+    manifest = yanex.load_artifact("dataset_manifest.json")
 
     database, collection = manifest["namespace"].split(".", 1)
+    connection = MongoConnection(manifest["uri"])
 
-    # Load the parameters from the config file
     params = yanex.get_params()
+    strategies = params["indexes"]
+    index_set = params.get("index_set")
+    if index_set not in strategies:
+        problem = "Missing index_set" if index_set is None else f"Unknown index set '{index_set}'"
+        raise ValueError(f"{problem}. Available index sets: {', '.join(strategies)}")
 
-    # Ensure an index set was provided
-    if "index_set" not in params:
-        raise ValueError(
-            "Provide index_set, one of `baseline`, `single`, or `compound`. See configs/benchmark.yaml"
-        )
-
-    # Bind the selected scenario to the collection recorded by preparation.
-    indexes = IndexSet.from_dict({collection: params["indexes"][params["index_set"]]})
-    yanex.save_artifact(indexes, "indexes.json", saver=lambda obj, path: obj.save(path))
+    # Bind the selected definitions to the collection recorded by preparation.
+    definitions = strategies[index_set]
+    indexes = IndexSet.from_dict({collection: definitions})
+    yanex.save_artifact(indexes, "indexes.json", saver=IndexSet.save)
 
     # Index creation is setup, not part of the measured query execution time.
-    names = create_indexes(
-        MongoConnection(manifest["uri"]), database=database, indexes=indexes, replace=True
-    )
+    names = create_indexes(connection, database=database, indexes=indexes, replace=True)
     yanex.save_artifact(names, "index_names.json")
-    print(f"> Applied indexes for index set '{params['index_set']}'")
+    print(f"> Applied indexes for index set '{index_set}'")
     for index in indexes[collection]:
         print(f"  {index}")
 
+    # run the benchmark
     rows = benchmark_workload(
-        manifest["uri"],
+        connection,
         workload,
         warmups=params["warmups"],
         repetitions=params["repetitions"],
@@ -71,7 +68,7 @@ def main():
             "median_workload_ms": median(totals),  # median of workload times
         }
     )
-    print(f"> {params['index_set']}: median workload time {median(totals):,.1f} ms")
+    print(f"> {index_set}: median workload time {median(totals):,.1f} ms")
 
 
 if __name__ == "__main__":

@@ -2,16 +2,15 @@
 name = "bondi-demo-project"
 authors = [{ name = "Thomas Rueckstiess", email = "thomas@relcon.ai" }]
 version = "0.1.0"
-description = "A starting point for reproducible document database experiments with BONDI"
+description = "A hands-on tutorial in reproducible MongoDB experiments with BONDI"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "yanex==0.7.0",
-    "pymongo>=4.13,<5",
+    "yanex>=0.7.0",
     "pandas>=3.1.0",
     "matplotlib>=3.11.2",
     "ipykernel>=7.4.0",
-    "bondi>=0.3,<0.4",
+    "bondi>=0.4.3,<0.5.0",
 ]
 
 [build-system]

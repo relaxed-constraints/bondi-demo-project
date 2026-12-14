@@ -45,6 +45,7 @@ def test_generation_and_experiment_artifact(tmp_path):
             assert restored_patterns == patterns
 
     with (
+        patch.object(yanex, "assert_dependency") as assert_dependency,
         patch.object(yanex, "load_artifact", return_value=manifest) as load_artifact,
         patch.object(yanex, "get_params", return_value={"seed": 42}),
         patch.object(yanex, "save_artifact", side_effect=save),
@@ -57,6 +58,7 @@ def test_generation_and_experiment_artifact(tmp_path):
         script = Path(__file__).resolve().parents[1] / "experiments/workload.py"
         runpy.run_path(str(script), run_name="__main__")
 
+    assert_dependency.assert_called_once_with("prepare_db.py", "prepare")
     load_artifact.assert_called_once_with("dataset_manifest.json")
     connect.assert_called_once_with("mongodb://localhost:27019/", serverSelectionTimeoutMS=10000)
     generate.assert_called_once_with(

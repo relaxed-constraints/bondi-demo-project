@@ -1,6 +1,16 @@
-# Start/reuse the named bondi-demo deployment through BONDI.
-start_docker: true
+# MongoDB deployment
 port: 27017
+mongodb_version: "8.0.16"
+
+# Destination
+database: bondi_demo
+collection: electric_vehicles
+
+# Hugging Face dataset
+dataset_repo: origami-ml/jsynth-data
+dataset_config: electric_vehicles
+dataset_split: train
+
+# Loading
+mode: replace  # Replace existing documents and retain indexes.
 batch_size: 1000
-# Explicitly opt in to replacing bondi_demo.electric_vehicles on subsequent runs.
-reset: true

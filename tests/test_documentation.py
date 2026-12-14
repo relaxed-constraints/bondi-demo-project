@@ -12,13 +12,14 @@ def test_shared_defaults_keep_project_specific_features():
     cli = pytest.importorskip("relcon_docs.cli")
     assert cli.main(["configure", "--project", str(ROOT), "--check"]) == 0
     config = config_module.parse_config(str(ROOT / "mkdocs.yml"))
-    tutorials = next(item["children"] for item in config["nav"] if item["title"] == "Tutorials")
+    tutorials = next(item["children"] for item in config["nav"] if item["title"] == "Tutorial")
     assert [item["url"] for item in tutorials] == [
-        "1_general.md",
+        "1_overview.md",
         "2_preparation.md",
         "3_workload.md",
         "4_benchmark.md",
         "5_analysis.md",
+        "6_investigation.md",
     ]
     assert [script["path"] for script in config["extra_javascript"]] == [
         "javascripts/relcon-docs-math.js",
