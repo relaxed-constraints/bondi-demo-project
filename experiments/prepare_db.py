@@ -1,39 +1,50 @@
-import yanex
-from bondi.deployment import deploy_mongodb
+"""Prepare a MongoDB collection and record its location for subsequent experiments."""
 
-from bondi_demo import data
+import yanex
+from bondi.data import load_hf_dataset
+from bondi.deployment import deploy_mongodb
+from bondi.mongodb import MongoCollectionRef
 
 
 def main():
+    params = yanex.get_params()
 
-    # load yanex parameters
-    port = yanex.get_param("port", 27017)
-    database = yanex.get_param("database", "bondi_demo")
-    collection = yanex.get_param("collection", "electric_vehicles")
-    reset = yanex.get_param("reset", True)
-
-    # create a mongodb deployment, we keep it running at the end
-    deployment = deploy_mongodb("bondi-demo", port=port)
+    # Leave MongoDB running for workload generation and benchmarking.
+    deployment = deploy_mongodb(
+        "bondi-demo",
+        port=params["port"],
+        version=params["mongodb_version"],
+    )
     print(f"> Deployed MongoDB at {deployment.uri}")
 
-    # load the EV dataset into the specified MongoDB collection
-    print(f"> Loading {data.DATASET_CONFIG} from Hugging Face {data.DATASET_REPO}")
+    collection = MongoCollectionRef(params["database"], params["collection"])
+    namespace = f"{collection.database}.{collection.collection}"
 
-    count = data.load_ev_dataset(deployment.connection, database, collection, reset=reset)
-    print(f"> Imported {count} records into {database}.{collection}")
+    print(f"> Loading {params['dataset_config']} from Hugging Face {params['dataset_repo']}")
+    result = load_hf_dataset(
+        params["dataset_repo"],
+        dataset=params["dataset_config"],
+        split=params["dataset_split"],
+        connection=deployment.connection,
+        collection=collection,
+        mode=params["mode"],
+        batch_size=params["batch_size"],
+    )
+
+    count = result.destinations[namespace]
+    print(f"> Imported {count} records into {namespace}")
 
     manifest = {
-        "dataset_repo": data.DATASET_REPO,
-        "dataset_config": data.DATASET_CONFIG,
-        "dataset_split": data.DATASET_SPLIT,
-        "namespace": f"{database}.{collection}",
+        "dataset_repo": params["dataset_repo"],
+        "dataset_config": params["dataset_config"],
+        "dataset_split": params["dataset_split"],
+        "namespace": namespace,
         "population": count,
         "uri": deployment.uri,
-        "deployment_name": deployment.name if deployment else None,
-        "deployment_image": deployment.image if deployment else None,
+        "deployment_name": deployment.name,
+        "deployment_image": deployment.image,
     }
 
-    # Store yanex artifact and log metrics
     yanex.save_artifact(manifest, "dataset_manifest.json")
     yanex.log_metrics({"imported_records": count})
 

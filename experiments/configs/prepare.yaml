@@ -1,4 +1,16 @@
+# MongoDB deployment
 port: 27017
+mongodb_version: "8.0.16"
+
+# Destination
 database: bondi_demo
 collection: electric_vehicles
-reset: true  # opt in to replacing the existing collection
+
+# Hugging Face dataset
+dataset_repo: origami-ml/jsynth-data
+dataset_config: electric_vehicles
+dataset_split: train
+
+# Loading
+mode: replace  # Replace existing documents and retain indexes.
+batch_size: 1000

@@ -1,17 +1,41 @@
 # Overview
 
-On this page we introduce the dataset and some general concepts related to the project.
+In this tutorial, we'll approach our research project from two complementary
+perspectives.
 
-## Dataset
+First, we'll look at **how to design a database experiment**. We'll introduce
+the dataset, define the queries and indexing strategies we want to investigate,
+and establish what we measure and under which conditions.
 
-We will use only [**Electric Vehicles**](https://huggingface.co/datasets/origami-ml/jsynth-data/viewer/electric_vehicles) dataset from [origami-ml/jsynth-data](https://huggingface.co/datasets/origami-ml/jsynth-data):
-**189,010 records**, approximately **80.8 MB** (we only use the training split). 
+Second, we'll look at **how to organise the research code**. When we start
+investigating a research question, we rarely know exactly what our final
+experiments will look like. We might begin by interactively exploring a
+dataset in a Jupyter notebook, try out different approaches, and gradually
+develop these into a series of systematic experiments. We'll see how
+structuring our code around small, reusable functions supports this process
+and keeps our codebase manageable as the research evolves.
 
-The data contains information about registered electric vehicles in the state of New York, including details such as the city, zip code, county, vehicle make and model, and registration dates (represented as Unix epoch timestamps).
+This overview introduces both perspectives before we start implementing
+and running the experiments in the next chapter, [Prepare data](2_preparation.md).
 
-Here is an example document from the dataset: 
+## Designing the database experiment
 
-```json
+**How does the choice of indexes affect query execution time in MongoDB?**
+Let's start with one vehicle registration and work our way up to a benchmark.
+
+### Dataset
+
+Our data comes from New York State's [Electric Vehicle Registrations dataset](https://data.ny.gov/Transportation/Electric-Vehicle-Registrations/3vp6-cxmr/about_data).
+For this experiment, we'll use a version of the dataset from a previous
+publication. It's available on [Hugging Face](https://huggingface.co/datasets),
+and we'll work with 189,010 records (about 80.8 MB).
+
+BONDI makes it easy to load datasets from Hugging Face directly into MongoDB.
+We'll see how in [Prepare data](2_preparation.md).
+
+Here's what one registration looks like after loading it into MongoDB.
+
+```javascript
 {
   "_id": ObjectId("6ae2bf2d5e66d345c5bc1fb5"),
   "Record Type": "VEH",
@@ -35,69 +59,290 @@ Here is an example document from the dataset:
 }
 ```
 
-The next step [2_preparation.md](2_preparation.md) will guide you through setting up the database and importing this dataset.
+??? question "How do I read a MongoDB document?"
 
+    MongoDB stores a group of documents in a *collection*. If you're
+    familiar with relational databases, think of a collection as roughly
+    equivalent to a table and a document as a row. Documents in the same
+    collection can have different fields.
 
+    Each field has a name and a value. Here, `Make` holds a string and
+    `Model Year` holds a number. The MongoDB shell uses `ObjectId(...)`
+    for the document identifier and `Long(...)` for 64-bit integers.
+    The registration dates are measured in milliseconds since the Unix epoch.
 
-## Reusable code and experiments
+### MongoDB queries
 
-This repo is organised as a Python package, with reusable core functionality as pure Python functions placed under the `src/` directory, with several "consumers" that make use of this core functionality, such as experiments, notebooks, and tests.
+In this context, we consider a MongoDB **query** as a single read request using MongoDB's `find()` interface.
+Generally, a `find()` query can contain a **filter**, **sort** criteria, **skip** and **limit** options, and a **projection** that
+specifies which fields to include or exclude in the results. In our experiments, we generate queries containing filters, sort and limit for simplicity, and omit skip and projection.
 
-```mermaid
+We'll also introduce the concept of **query patterns** and **query instances** below.
 
-flowchart BT
-    core("<b>Core functionality</b><br/>Pure Python functions and classes under src/")
+#### Filters
 
-    core --> experiments("<b>Experiments</b>")
-    core --> notebooks("<b>Interactive<br/>notebooks</b>")
-    core --> tests("<b>Tests</b>")
-    core --> projects("<b>Other projects</b>")
+A MongoDB **filter** describes which documents a query should return.
+We'll focus on five fields from the document above. Try predicting whether
+the example registration matches each of these filters.
+
+**Find all Teslas.** A field paired with a value tests for equality.
+
+```json
+{ "Make": "TESLA" }
 ```
 
+**Find Teslas with a model year after 2021.** Both conditions must hold.
+The [`$gt` operator](https://www.mongodb.com/docs/manual/reference/operator/query/gt/)
+means *greater than*, so it excludes 2021 itself.
 
-This separation is good software engineering practice, because you may want to re-use the core functionality at different layers: 
+```json
+{ "Make": "TESLA", "Model Year": { "$gt": 2021 } }
+```
 
-- In experiment scripts (e.g., `experiments/prepare_db.py`)
-- In Jupyter notebooks for interactive use (see `notebooks/`)
-- In tests for automated verification (`tests/`)
-- In other python scripts, or even different projects if installed as a package
+**Find grey vehicles in any of three cities.** The
+[`$in` operator](https://www.mongodb.com/docs/manual/reference/operator/query/in/)
+accepts any value in the list. The colour condition still applies to all three cities.
 
-Try to avoid implementing additional functionality directly in the experiment scripts or notebooks. Instead, place reusable logic in the `src/` directory as helper functions or classes that can be imported and used across different layers.
+```json
+{ "City": { "$in": ["BROOKLYN", "BUFFALO", "ALBANY"] }, "Color": "GY" }
+```
 
-## Yanex
+??? tip "Which filters match our example?"
 
-[Yanex](https://relaxed-constraints.github.io/yanex/) is a tool for managing experiments and tracking and analysing their results. It allows you to run scripts with specific configurations, record the outputs, and maintain a history of experiments.
+    The first and third match. Our Tesla is registered in Brooklyn and its
+    colour code is `GY`. The second filter excludes it because its model year
+    is exactly 2021. Changing `"NY"` in the `State` field wouldn't affect
+    any of these filters.
 
-Yanex experiments can depend on each other (see [Dependencies](https://github.com/rueckstiess/yanex/blob/main/docs/dependencies.md) in the Yanex documentation). This allows you to package complex experiment workflows into pipelines or chains of experiments. 
+#### Sorting and limiting
 
-Each experiment has its own parameters, metrics it can track and artifacts it can produce, like datasets, workloads or 
-benchmarking results. Experiments further down in the chain can load artifacts from their predecessors (even transitively) as inputs and build upon them to produce new results.
+A MongoDB query can include an optional sort specification to order the results, and a limit to restrict the number of documents returned.
 
-Below is the experiment graph we will be using in this project:
-
-- Workload generation depends on the database preparation step.
-- Benchmarking experiments depend on the generated workload. We will benchmark 3 different index strategies, hence the three separate benchmarking nodes in the graph.
-- Finally, we will analyse the results of all three benchmark runs. However, this is done in a separate Jupyter notebook (dotted border) and not as a Yanex experiment script (although it could be).
+For example, to find the first five Teslas sorted by model year in descending order. The query includes the filter `{ "Make": "TESLA" }`
+with sort `{"Model Year": -1}` and limit `5`. Here the `-1` indicates descending order, so the newest Teslas appear first.
 
 
+#### Query patterns
+
+We can turn the second example into a **query pattern** by replacing its
+values with placeholders. In shorthand, the pattern is `Make = ? AND Model Year > ?`.
+Choosing a make and a year gives us a **query instance**. Changing the values
+gives us another instance of the same pattern.
+
+We'll use [BONDI](https://relaxed-constraints.github.io/bondi/) to sample
+the collection and generate **five random patterns with 20 instances each**.
+Together, those 100 queries form our **workload**. The filters above
+illustrate the idea. The generated queries may use different fields and
+operators, and may also sort or limit the results.
+
+### Choosing indexes
+
+MongoDB creates an index on `_id` by default. We'll keep it throughout
+the experiment and vary the additional indexes.
+
+| Strategy | Additional indexes |
+| --- | --- |
+| Baseline | None |
+| Single-field | `Make`, `Model Year`, `City`, `State`, `Color` |
+| Compound | `(Make, Model Year)`, `(City, Color, Model Year)`, `(State, Color)`, `(Make, City)` |
+
+Consider the query for Teslas newer than 2021. With single-field indexes,
+MongoDB can use an index on `Make` to locate Teslas and then check their
+model years. The compound index on `(Make, Model Year)` orders entries by
+make and, within each make, by year. That gives MongoDB a way to narrow
+the search to the relevant years within the Tesla entries.
+
+!!! question "What would you predict?"
+
+    What if we removed the condition on `Make` and asked for **all** vehicles
+    newer than 2021? Would you still choose the same index? How might your
+    answer change if almost every vehicle matched?
+
+### Measuring performance
+
+For this experiment, we want to know how long our Python application waits
+for each query. We've therefore chosen **client-side elapsed time** as our
+performance metric. We start timing when the application issues a query
+and stop when it has fetched all the results.
+
+Other research questions call for different metrics. If we wanted to know
+how many queries the system can complete per second, we'd measure
+**throughput**. If we wanted to focus on the time MongoDB spends executing
+each query, we'd measure **server-side execution time**.
+
+We'll generate the workload once, then run the same queries against the
+same collection with each index set. For each configuration we'll do the following.
+
+1. Create the indexes before starting the timer.
+2. Run the workload once to warm up the database. We discard these timings.
+3. Run the workload ten more times, one query at a time, and record
+   the elapsed time for each query.
+4. Sum the 100 query times for each repetition. Use the **median of the
+   ten totals** as our summary measure. To calculate it, sort the totals
+   from fastest to slowest and average the fifth and sixth values.
+
+We'll keep the individual timings too. A faster overall result might hide
+a slowdown for one query pattern.
+
+??? question "What can we conclude from this benchmark?"
+
+    We can compare the three index sets for this workload on this machine.
+    Cache state and other activity can still affect the timings. Repeating
+    the measurements helps us see how much they vary.
+
+    A faster index set overall doesn't tell us which individual index
+    MongoDB used. We also haven't measured the time to build the indexes,
+    the storage they require or the cost of maintaining them during updates.
+
+## Organising the research project
+
+We now have a plan for our database experiment. We could implement the
+entire experiment in a single Python script, from loading the dataset,
+executing the workloads, logging results, saving artifacts to plotting
+the graphs.
+
+This might work well for a small, one-off experiment and perhaps be sufficient for this demo project.
+However, research projects tend to evolve. We may want to change the workload, investigate
+additional indexing strategies, repeat individual measurements or apply
+the same methodology to another dataset.
+
+In the remainder of this tutorial, we'll explore how to organise our code
+and experiments to support this kind of iterative research, demonstrating the process that can
+scale to larger and evolving research projects.
+
+### Finding your way around the project
+
+| Directory | What you'll find there |
+| --- | --- |
+| [`src/bondi_demo/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/src/bondi_demo) | The Python package containing our reusable functions |
+| [`experiments/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/experiments) | Scripts that run experiments and record their results |
+| [`experiments/configs/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/experiments/configs) | Settings we can change without editing the scripts |
+| [`tests/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/tests) | Automated checks for the functions and scripts |
+| [`notebooks/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/notebooks) | An interactive analysis of the saved results |
+| [`docs/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/docs) | The documentation you're reading |
+
+### Writing reusable code
+
+[BONDI](https://relaxed-constraints.github.io/bondi/) provides the database
+operations. [Yanex](https://relaxed-constraints.github.io/yanex/) manages
+experiment runs. Our experiment scripts bring the two together.
+
+In this diagram, each arrow points from a tool or package to code that uses it.
+
+```mermaid
+flowchart BT
+    B[BONDI] --> P["Core functionality: bondi_demo package"]
+    P --> T[Automated tests]
+    P --> I[Interactive notebook during development]
+    P --> E[Experiment scripts]
+    B --> E
+    Y[Yanex] --> E
+    Y --> N[Analysis notebook]
+```
+
+For [data preparation](2_preparation.md), the script calls BONDI directly.
+We introduce functions in `bondi_demo` when we combine operations into a
+procedure we want to reuse independently of Yanex.
+For example, the project contains two files named `workload.py`.
+They have different jobs.
+
+- [`src/bondi_demo/workload.py`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/src/bondi_demo/workload.py)
+  defines a function that takes a MongoDB collection and generation settings.
+  It samples the collection, uses BONDI to generate queries and returns
+  the workload and patterns.
+- [`experiments/workload.py`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/experiments/workload.py)
+  gets the settings from Yanex, opens the database connection, calls the
+  function and saves the outputs.
+
+Here's how you could call the same function in a notebook once you have
+a MongoDB collection.
+
+```python
+from bondi_demo.workload import generate_workload
+
+workload, patterns = generate_workload(
+    collection,
+    num_patterns=5,
+    instances_per_pattern=20,
+    include_fields=["Make", "Model Year", "City", "State", "Color"],
+)
+```
+
+!!! tip "Keep file handling in the caller"
+
+    When practical, pass inputs to reusable functions as arguments and
+    return the results. Let the calling script read configuration files
+    and decide what to save to disk. A test can then inspect the returned
+    workload directly, and a notebook can explore it without creating an
+    experiment directory.
+
+### Tracking experiments with Yanex
+
+Imagine coming back to a plot a month later. Which queries did you run?
+Which indexes did you create? Where are the original measurements?
+
+Yanex gives each recorded execution of a script an **experiment ID** and a
+separate experiment directory where all outputs and artifacts of that run are stored.
+We can use that ID to look up a run and trace its inputs.
+
+| Concept | Meaning | Example from a benchmark run |
+| --- | --- | --- |
+| Parameter | A setting we choose | `index_set = compound` |
+| Metric | A result we measure or calculate | Median workload time in milliseconds |
+| Artifact | A file saved by the run | `query_results.jsonl` with individual timings |
+| Dependency | An earlier run that provides inputs | The run that generated the workload |
+
+### Connecting experiments
+
+The previous diagram showed which code uses which tools. Here the arrows
+show **how outputs from one run become inputs to the next**. The file names correspond
+to the files under `experiments/` in the project directory.
 
 ```mermaid
 flowchart LR
-    A[prepare db] --> B[generate workload]
-    B --> C[benchmark: baseline]
-    B --> D[benchmark: single]
-    B --> E[benchmark: compound]
-
-    C --> F["analyse (notebook)"]
+    A[prepare_db.py] --> B[workload.py]
+    B --> C["benchmark.py<br/>baseline"]
+    B --> D["benchmark.py<br/>single"]
+    B --> E["benchmark.py<br/>compound"]
+    C --> F[explore_results.ipynb]
     D --> F
     E --> F
-
-style F stroke-dasharray: 2 3
+    style F stroke-dasharray: 5 5
 ```
 
+Preparation saves a **dataset manifest**, a file that tells later scripts
+where to find the populated collection. Workload generation reads that
+manifest and saves the queries in `workload.jsonl`.
 
----
+We run **one benchmark script three times** with different `index_set` configurations.
+All three runs depend on the same workload run. Yanex can follow that
+dependency back another step to retrieve the original dataset manifest too.
 
-#### NEXT
+Suppose we want to try a fourth index set. As long as the database is
+available and the data hasn't changed, we can reuse the saved workload
+and run just one more benchmark. The manifest points to the live collection.
+It doesn't contain a snapshot of the data.
 
-Continue with [2_preparation.md](2_preparation.md), the database preparation step.
+### Exploring results interactively
+
+The dashed box represents a [Jupyter notebook](https://jupyter.org/).
+We can run its Python code one section at a time, inspect the output
+and decide what to investigate next.
+
+The notebook reads saved results through Yanex. We'll use
+[pandas](https://pandas.pydata.org/docs/) to group timings by query pattern
+and [Matplotlib](https://matplotlib.org/stable/) to plot the differences.
+We can revisit the analysis even after shutting down MongoDB.
+
+## How to follow the tutorial
+
+Each chapter pairs a database task with a research practice.
+
+| Chapter | Database experimentation | Organising the research |
+| --- | --- | --- |
+| [Prepare data](2_preparation.md) | Deploy MongoDB and load the registrations | Configure a run and record its inputs |
+| [Generate workloads](3_workload.md) | Generate patterns and query instances | Reuse an earlier run and save artifacts |
+| [Benchmark indexes](4_benchmark.md) | Create indexes and time queries | Vary parameters and record metrics |
+| [Analyse results](5_analysis.md) | Investigate which queries benefited | Compare runs and visualise measurements |
+
+Let's [prepare the database](2_preparation.md) and load the vehicle registrations.

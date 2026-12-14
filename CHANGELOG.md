@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+- Move dataset selection, batch size and MongoDB version
+  into `experiments/configs/prepare.yaml`. Replace `reset` with BONDI's
+  `mode` setting and remove `bondi_demo.data`. The preparation script now
+  calls BONDI directly and records the reported count without requiring a
+  known dataset size. Update Prepare data to walk through both files.
+
 - Upgrade to BONDI `>=0.4.3,<0.5.0`. Pass `MongoConnection` settings through
-  EV loading and benchmarking helpers, use executor `from_connection()`, and
+  dataset loading and benchmarking, use executor `from_connection()`, and
   use the workload generator's `collection=` argument.
 
 - Upgrade relcon-docs to 0.1.7 and apply shared Markdown defaults, including SmartSymbols arrows.

@@ -1,9 +1,6 @@
 # API reference
 
-This page reads the public functions and their docstrings from `src/`.
-Update the module entries when you rename or extend the package.
-
-::: bondi_demo.data
+The `bondi_demo` package provides reusable functions for generating workloads and measuring query performance. [Prepare data](2_preparation.md) uses BONDI's deployment and loading APIs directly.
 
 ::: bondi_demo.workload
 

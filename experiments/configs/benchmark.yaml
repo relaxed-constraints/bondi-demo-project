@@ -18,5 +18,5 @@ indexes:
     - fields: [Make, City]
 
 warmups: 1
-repetitions: 3 
+repetitions: 10
 timeout_seconds: 60

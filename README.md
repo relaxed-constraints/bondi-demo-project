@@ -1,14 +1,10 @@
 # BONDI demo project
 
-## Documentation
+Learn how to benchmark MongoDB indexes with BONDI and organise reproducible
+experiments with Yanex. Start with the [tutorial](https://relaxed-constraints.github.io/bondi-demo-project/)
+or read the [local documentation](docs/index.md).
 
-The repository includes a ready-to-use Zensical site. See
-[Installation](docs/installation.md) and [Documentation setup](docs/documentation.md).
-Install the documentation tools with `uv sync --locked --group docs`, then run
-`zensical serve` from the activated project environment to preview it.
-
-This repo provides a demo project using the BONDI toolkit for MongoDB research as
-a starting point and tutorial. 
+For a new research project, start with [BONDI Empty Project](https://relaxed-constraints.github.io/bondi-empty-project/).
 
 It builds on the following dependencies and tools:
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) a Python project management tool
@@ -102,10 +98,6 @@ executing this workload under 3 different index sets:
 We want to benchmark how different indexing strategies affect the performance of query execution. 
 Finally, we look at the results in a Jupyter notebook to compare the performance of different indexing strategies.
 
-The goal is to walk you through an end-to-end example of conducting reproducible experiments, analysing the 
-results and providing progress updates to your supervisors. While your project may differ in scope and specifics, the workflow demonstrated here can serve as a template for conducting structured and reproducible research. 
-
-
 ## Repository Structure
 
 | Directory | Purpose |
@@ -115,7 +107,7 @@ results and providing progress updates to your supervisors. While your project m
 | `experiments/configs/` | YAML configuration files for dataset preparation, workload generation and benchmark index sets. |
 | `notebooks/` | Jupyter notebooks for interactive exploration and analysis of saved experiment results. |
 | `results/` | Progress-update slides and supporting figures, organised by update, such as `week-1/`. Yanex stores experiment artifacts separately. |
-| `src/bondi_demo/` | Reusable Python helpers for downloading and importing data, generating workloads and benchmarking queries. |
+| `src/bondi_demo/` | Reusable Python helpers for generating workloads and benchmarking queries. |
 | `tests/` | Automated tests for the helpers, experiment scripts and basic project setup. |
 
 ## Setup
@@ -179,7 +171,7 @@ Tool documentation: [pytest](https://docs.pytest.org/en/stable/getting-started.h
 
 There's a guided learning path for understanding this project, available under the `docs/` directory. Each step has a corresponding markdown file explaining the task and how to complete it. We recommend you go through them one by one. 
 
-1. **General information** ([1_overview.md](docs/1_overview.md)) Some background and overview of the project,
+1. **Overview** ([1_overview.md](docs/1_overview.md)) Some background and overview of the project,
    dataset and the code structure in this repository.
 2. **Prepare the database** ([2_preparation.md](docs/2_preparation.md)): start a MongoDB instance locally using BONDI's 
    deployment API, download the dataset, import it, and record its provenance in a Yanex experiment.
@@ -191,3 +183,17 @@ There's a guided learning path for understanding this project, available under t
 
 Each step will introduce only the files and concepts needed for that task.
 
+## Development checks
+
+Run these commands from the repository root. The checks run without a database.
+
+```sh
+uv sync --locked --group docs
+uv run --group docs pytest
+uv run --group docs ruff check .
+uv run --group docs ruff format --check .
+uv run --group docs relcon-docs configure --check
+uv run --group docs zensical build --strict
+```
+
+Preview the documentation locally with `uv run --group docs zensical serve`.
