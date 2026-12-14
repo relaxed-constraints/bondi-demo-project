@@ -295,7 +295,7 @@ We can use that ID to look up a run and trace its inputs.
 ### Connecting experiments
 
 The previous diagram showed which code uses which tools. Here the arrows
-show **how outputs from one run become inputs to the next**. The file names correspond
+show **how outputs from one run become inputs to the next**. The script names correspond
 to the files under `experiments/` in the project directory.
 
 ```mermaid
@@ -304,7 +304,7 @@ flowchart LR
     B --> C["benchmark.py<br/>baseline"]
     B --> D["benchmark.py<br/>single"]
     B --> E["benchmark.py<br/>compound"]
-    C --> F[explore_results.ipynb]
+    C --> F["Analysis notebooks"]
     D --> F
     E --> F
     style F stroke-dasharray: 5 5
@@ -325,11 +325,11 @@ It doesn't contain a snapshot of the data.
 
 ### Exploring results interactively
 
-The dashed box represents a [Jupyter notebook](https://jupyter.org/).
+The dashed box represents two [Jupyter notebooks](https://jupyter.org/).
 We can run its Python code one section at a time, inspect the output
 and decide what to investigate next.
 
-The notebook reads saved results through Yanex. We'll use
+Each notebook reads the saved results independently through Yanex. We'll use
 [pandas](https://pandas.pydata.org/docs/) to group timings by query pattern
 and [Matplotlib](https://matplotlib.org/stable/) to plot the differences.
 We can revisit the analysis even after shutting down MongoDB.
@@ -343,6 +343,7 @@ Each chapter pairs a database task with a research practice.
 | [Prepare data](2_preparation.md) | Deploy MongoDB and load the registrations | Configure a run and record its inputs |
 | [Generate workloads](3_workload.md) | Generate patterns and query instances | Reuse an earlier run and save artifacts |
 | [Benchmark indexes](4_benchmark.md) | Create indexes and time queries | Vary parameters and record metrics |
-| [Analyse results](5_analysis.md) | Investigate which queries benefited | Compare runs and visualise measurements |
+| [Analyse results](5_analysis.md) | Compare workload times | Summarise and visualise repeated measurements |
+| [Investigate performance](6_investigation.md) (optional) | Identify expensive patterns and individual queries | Match observations and design a follow-up experiment |
 
 Let's [prepare the database](2_preparation.md) and load the vehicle registrations.

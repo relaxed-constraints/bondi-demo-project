@@ -123,3 +123,38 @@ def test_experiment_saves_measurements_before_reporting(workload, failed, tmp_pa
         assert create.call_args.kwargs["replace"] is True
         assert create.call_args.kwargs["indexes"].to_dict() == {"cars": []}
         assert create.call_args.args[0].uri == "mongodb://localhost"
+
+
+def test_default_measurement_schedule(workload):
+    with patch("bondi_demo.benchmark.MongoExecutor.from_connection") as connect:
+        executor = connect.return_value.__enter__.return_value
+        executor.run_workload.return_value = [ExecutionResult(5, row_count=2)]
+        rows = benchmark_workload(MongoConnection("mongodb://localhost"), workload)
+
+    assert executor.run_workload.call_args_list == [call(workload)] * 11
+    assert [row["repetition"] for row in rows] == list(range(10))
+
+
+@pytest.mark.parametrize(
+    "selection, problem",
+    [({}, "Missing index_set"), ({"index_set": "typo"}, "Unknown index set 'typo'")],
+)
+def test_invalid_selection_lists_configured_strategies(workload, selection, problem):
+    params = {"indexes": {"baseline": [], "mine": [{"fields": ["Make"]}]}, **selection}
+    with (
+        patch.object(yanex, "assert_dependency"),
+        patch.object(
+            yanex,
+            "load_artifact",
+            side_effect=[workload, {"uri": "mongodb://localhost", "namespace": "demo.cars"}],
+        ),
+        patch.object(yanex, "get_params", return_value=params),
+        patch.object(yanex, "save_artifact") as save,
+        patch("bondi.create_indexes") as create,
+    ):
+        script = Path(__file__).resolve().parents[1] / "experiments/benchmark.py"
+        with pytest.raises(ValueError) as exc:
+            runpy.run_path(str(script), run_name="__main__")
+        assert str(exc.value) == f"{problem}. Available index sets: baseline, mine"
+        create.assert_not_called()
+        save.assert_not_called()

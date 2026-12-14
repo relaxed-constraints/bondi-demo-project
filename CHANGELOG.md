@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Replace the results notebook with a core comparison and an optional
+  investigation of query performance. Include executed examples and
+  matching tutorial pages for both notebooks.
+
+- Default to ten measured workload repetitions after one warm-up. Report
+  available index sets from the configuration when a selection is missing
+  or unknown. Walk through benchmark measurements and Yanex sweeps.
+
 - Move dataset selection, batch size and MongoDB version
   into `experiments/configs/prepare.yaml`. Replace `reset` with BONDI's
   `mode` setting and remove `bondi_demo.data`. The preparation script now

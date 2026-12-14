@@ -21,23 +21,22 @@ def main():
     database, collection = manifest["namespace"].split(".", 1)
     connection = MongoConnection(manifest["uri"])
 
-    # Load the parameters from the config file
     params = yanex.get_params()
+    strategies = params["indexes"]
+    index_set = params.get("index_set")
+    if index_set not in strategies:
+        problem = "Missing index_set" if index_set is None else f"Unknown index set '{index_set}'"
+        raise ValueError(f"{problem}. Available index sets: {', '.join(strategies)}")
 
-    # Ensure an index set was provided
-    if "index_set" not in params:
-        raise ValueError(
-            "Provide index_set, one of `baseline`, `single`, or `compound`. See configs/benchmark.yaml"
-        )
-
-    # Bind the selected scenario to the collection recorded by preparation.
-    indexes = IndexSet.from_dict({collection: params["indexes"][params["index_set"]]})
+    # Bind the selected definitions to the collection recorded by preparation.
+    definitions = strategies[index_set]
+    indexes = IndexSet.from_dict({collection: definitions})
     yanex.save_artifact(indexes, "indexes.json", saver=IndexSet.save)
 
     # Index creation is setup, not part of the measured query execution time.
     names = create_indexes(connection, database=database, indexes=indexes, replace=True)
     yanex.save_artifact(names, "index_names.json")
-    print(f"> Applied indexes for index set '{params['index_set']}'")
+    print(f"> Applied indexes for index set '{index_set}'")
     for index in indexes[collection]:
         print(f"  {index}")
 
@@ -69,7 +68,7 @@ def main():
             "median_workload_ms": median(totals),  # median of workload times
         }
     )
-    print(f"> {params['index_set']}: median workload time {median(totals):,.1f} ms")
+    print(f"> {index_set}: median workload time {median(totals):,.1f} ms")
 
 
 if __name__ == "__main__":

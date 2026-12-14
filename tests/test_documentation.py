@@ -19,6 +19,7 @@ def test_shared_defaults_keep_project_specific_features():
         "3_workload.md",
         "4_benchmark.md",
         "5_analysis.md",
+        "6_investigation.md",
     ]
     assert [script["path"] for script in config["extra_javascript"]] == [
         "javascripts/relcon-docs-math.js",

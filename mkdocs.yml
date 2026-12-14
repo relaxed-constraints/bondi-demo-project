@@ -15,6 +15,7 @@ nav:
   - Generate workloads: 3_workload.md
   - Benchmark indexes: 4_benchmark.md
   - Analyse results: 5_analysis.md
+  - Investigate performance: 6_investigation.md
 - API Reference: reference.md
 plugins:
   mkdocstrings:

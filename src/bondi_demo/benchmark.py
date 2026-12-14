@@ -10,7 +10,7 @@ def benchmark_workload(
     workload: Workload,
     *,
     warmups: int = 1,
-    repetitions: int = 3,
+    repetitions: int = 10,
     timeout_seconds: float = 60,
     verbose: bool = False,
 ) -> list[dict]:

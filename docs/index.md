@@ -53,6 +53,13 @@ Finally, we'll compare the timings for the whole workload and then look at
 individual query patterns. A strategy that performs well overall can still
 leave some queries slower.
 
+![Measured workload times for one example sweep](images/workload-times.png)
+
+In this example, single-field indexes gave a 3.28× speedup over the baseline.
+Each dot represents one measured pass. Your queries and results may differ.
+The [optional investigation](6_investigation.md) shows how to find out which
+patterns account for most of the time in your own run.
+
 ## What you'll learn
 
 ### Run a database benchmark with BONDI
@@ -71,7 +78,7 @@ a research question to measurements you can examine query by query.
 - **Track experiments.** We'll use [Yanex](https://relaxed-constraints.github.io/yanex/)
   to run scripts from the command line and record their settings and outputs.
   We'll trace each benchmark back to the workload and dataset it used.
-- **Explore results.** In an interactive [Jupyter notebook](https://jupyter.org/),
+- **Explore results.** In two interactive [Jupyter notebooks](https://jupyter.org/),
   we'll [analyse the saved measurements](5_analysis.md) without running the
   benchmark again. We'll use [pandas](https://pandas.pydata.org/docs/) to
   group timings by query pattern and [Matplotlib](https://matplotlib.org/stable/)
