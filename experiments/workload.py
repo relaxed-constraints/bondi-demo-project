@@ -3,8 +3,9 @@
 from time import monotonic
 
 import yanex
+from bondi import MongoConnection
+from bondi.mongodb import MongoCollectionRef
 from bondi.workload import Workload
-from pymongo import MongoClient
 
 from bondi_demo.workload import generate_workload
 
@@ -17,11 +18,12 @@ def main():
     manifest = yanex.load_artifact("dataset_manifest.json")
     database, collection = manifest["namespace"].split(".", 1)
 
-    # Generate the workload with our `generate_workload()` helper, passing a pymongo Collection object
-    # and all yanex parameters
     started = monotonic()
-    with MongoClient(manifest["uri"], serverSelectionTimeoutMS=10000) as client:
-        workload, patterns = generate_workload(client[database][collection], **yanex.get_params())
+    workload, patterns = generate_workload(
+        connection=MongoConnection(manifest["uri"]),
+        collection=MongoCollectionRef(database, collection),
+        **yanex.get_params(),
+    )
 
     for i, pattern in enumerate(patterns):
         print(f"> Pattern {i}: {pattern}")

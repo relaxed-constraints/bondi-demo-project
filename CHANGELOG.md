@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Change `generate_workload()` to accept a BONDI `MongoConnection` and
+  `MongoCollectionRef` in place of a PyMongo collection. Use BONDI's
+  executor for sampling in both the experiment and notebook example.
+
 - Replace the results notebook with a core comparison and an optional
   investigation of query performance. Include executed examples and
   matching tutorial pages for both notebooks.

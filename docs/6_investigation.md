@@ -15,7 +15,7 @@ for workload `fd00b8f2`. Your generated patterns, query IDs and timings may diff
 
 ## Setup
 
-Run the setup cell to import the [Yanex Results API](https://github.com/rueckstiess/yanex/blob/main/docs/results-api.md),
+Run the setup cell to import the [Yanex Results API](https://relaxed-constraints.github.io/yanex/api/results/),
 pandas and Matplotlib. It sets the figure resolution to 200 DPI and reuses
 the strategy colours from [Analyse results](5_analysis.md#setup).
 

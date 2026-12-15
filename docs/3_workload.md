@@ -20,7 +20,7 @@ editor and notice what each one is responsible for.
 | [`experiments/configs/workload.yaml`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/experiments/configs/workload.yaml) | Selects the fields, sample size and workload size for this experiment |
 | [`experiments/workload.py`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/experiments/workload.py) | Finds the prepared collection, calls the function and saves the results |
 
-Note that the included implementation is already complete. Read the excerpts labelled with filenames
+Note that the included implementation is already complete. Read the excerpts below labelled with filenames
 as you follow along. The [notebook preview](#preview-a-workload-in-a-notebook)
 is optional. The [tracked experiment](#run-the-experiment) is the step that
 produces the workload for the next chapter.
@@ -65,9 +65,10 @@ configuration file or output directory.
 Start in `src/bondi_demo/workload.py`. The function signature tells us
 what a caller can control.
 
-```python title="src/bondi_demo/workload.py" linenums="14"
+```python title="src/bondi_demo/workload.py" linenums="16"
 def generate_workload(
-    collection: Collection,
+    connection: MongoConnection,
+    collection: MongoCollectionRef,
     *,
     num_patterns: int = 5,
     instances_per_pattern: int = 20,
@@ -79,7 +80,13 @@ def generate_workload(
 ) -> tuple[Workload, list[MongoQueryPattern]]:
 ```
 
-The first argument is a live [PyMongo collection](https://pymongo.readthedocs.io/en/stable/api/pymongo/collection.html).
+The first two arguments are familiar from [Prepare data](2_preparation.md).
+A [`MongoConnection`](https://relaxed-constraints.github.io/bondi/reference/connection/#bondi.MongoConnection)
+tells BONDI how to reach the server. A
+[`MongoCollectionRef`](https://relaxed-constraints.github.io/bondi/reference/mongodb/queries/#bondi.mongodb.MongoCollectionRef)
+identifies the database and collection to sample. The function can use
+these settings whether we're working in a notebook or running an experiment.
+
 The `*` makes the remaining arguments keyword-only. Writing `num_patterns=5`
 makes the meaning of that number clear at the call site.
 
@@ -96,14 +103,41 @@ Keeping both outputs lets us later group timings by the kind of query.
 
 ### Sample documents and infer a schema
 
-```python title="src/bondi_demo/workload.py" linenums="42"
-with collection.aggregate([{"$sample": {"size": sample_size}}]) as documents:
-    schema = Schema.from_documents(documents, values="distinct")
+We want to ground the generated queries in the actual data. BONDI provides
+a [schema parser](https://relaxed-constraints.github.io/bondi/schemas/) that
+can infer the structure and distinct values from a sample of documents.
+
+First, describe the sample we want with a
+[`MongoAggregateQuery`](https://relaxed-constraints.github.io/bondi/reference/mongodb/queries/#bondi.mongodb.MongoAggregateQuery).
+Our aggregation pipeline has a single stage. MongoDB's `$sample` selects
+a random sample of documents. Our default sample size is 10,000.
+
+```python title="src/bondi_demo/workload.py" linenums="46"
+query = MongoAggregateQuery(
+    collection=collection,
+    pipeline=[{"$sample": {"size": sample_size}}],
+)
 ```
 
-MongoDB's `$sample` selects a random sample of documents. The default
-sample size is 10,000. We use those documents to learn which fields and
-types occur in the collection.
+Creating the query describes the operation. To run it, we give a
+[`MongoExecutor`](https://relaxed-constraints.github.io/bondi/reference/mongodb/executors/#bondi.mongodb.MongoExecutor)
+the connection settings and pass the query to
+[`run()`](https://relaxed-constraints.github.io/bondi/reference/mongodb/executors/#bondi.mongodb.MongoExecutor.run).
+
+```python title="src/bondi_demo/workload.py" linenums="50"
+with MongoExecutor.from_connection(connection) as executor:
+    result = executor.run(query, collect_results=True)
+```
+
+The executor reads all the results. With `collect_results=True`, it also
+keeps the sampled documents in memory on the returned
+[`ExecutionResult`](https://relaxed-constraints.github.io/bondi/reference/results/#bondi.execution.ExecutionResult).
+The `with` block closes the executor when we're done. We can now infer
+the schema from `result.documents` without an open connection.
+
+```python title="src/bondi_demo/workload.py" linenums="54"
+schema = Schema.from_documents(result.documents, values="distinct")
+```
 
 [`Schema.from_documents()`](https://relaxed-constraints.github.io/bondi/reference/schema/#bondi.schema.Schema.from_documents)
 also retains distinct values when we pass `values="distinct"`. For example,
@@ -112,9 +146,9 @@ value for `Make`. A rare make may be missing from the sample altogether.
 
 ### Configure the generator
 
-```python title="src/bondi_demo/workload.py" linenums="46"
+```python title="src/bondi_demo/workload.py" linenums="56"
 generator = MongoWorkloadGenerator(
-    collection=MongoCollectionRef(collection.database.name, collection.name),
+    collection=collection,
     schema=schema,
     config=MongoGenerationConfig(
         min_predicates=min_predicates,
@@ -153,7 +187,7 @@ actual proportions can differ.
 
 ### Generate the queries
 
-```python title="src/bondi_demo/workload.py" linenums="57"
+```python title="src/bondi_demo/workload.py" linenums="68"
 workload, patterns = generator.generate(
     num_patterns=num_patterns,
     instances_per_pattern=instances_per_pattern,
@@ -191,26 +225,38 @@ open the project folder and make sure the Python and Jupyter extensions are inst
 from [Prepare data](2_preparation.md). Adjust them if you changed those settings.
 
 ```python
-from pymongo import MongoClient
+from bondi import MongoConnection
+from bondi.mongodb import MongoCollectionRef
 
 from bondi_demo.workload import generate_workload
 
-with MongoClient("mongodb://127.0.0.1:27017/") as client:
-    preview, patterns = generate_workload(
-        client.bondi_demo.electric_vehicles,
-        num_patterns=2,
-        instances_per_pattern=3,
-        include_fields=["City", "State", "Make", "Model Year", "Color"],
-    )
+connection = MongoConnection("mongodb://127.0.0.1:27017/")
+collection = MongoCollectionRef("bondi_demo", "electric_vehicles")
+
+queries, patterns = generate_workload(
+    connection=connection,
+    collection=collection,
+    num_patterns=2,
+    instances_per_pattern=3,
+    include_fields=["City", "State", "Make", "Model Year", "Color"],
+)
 ```
 
-**Cell 2 — Inspect the queries.** This prints the queries from the first
-cell without executing them against MongoDB.
+**Cell 2 — Inspect the queries.** This prints the patterns and queries from the first
+cell.
 
 ```python
-for entry in preview:
+print("Patterns:")
+for pattern in patterns:
+    print(pattern)
+
+print("\nQueries:")
+for entry in queries:
     query = entry.query
-    print(entry.pattern_id, query.filter, query.sort, query.limit)
+    print(
+        f"Pattern ID: {entry.pattern_id}, \nFilter: {query.filter}, "
+        f"\nSort: {query.sort}, \nLimit: {query.limit}\n"
+    )
 ```
 
 Find two entries with the same pattern ID. Which fields and operators do
@@ -257,13 +303,13 @@ of each of five patterns, giving us 100 queries.
 Switch to `experiments/workload.py`. The script imports the same function
 we used interactively.
 
-```python title="experiments/workload.py" linenums="9"
+```python title="experiments/workload.py" linenums="10"
 from bondi_demo.workload import generate_workload
 ```
 
 ### Find the prepared collection
 
-```python title="experiments/workload.py" linenums="14"
+```python title="experiments/workload.py" linenums="15"
 yanex.assert_dependency("prepare_db.py", "prepare")
 
 # Load the dataset manifest from the preparation experiment
@@ -282,23 +328,27 @@ the preparation run.
 
 ### Call the reusable function
 
-```python title="experiments/workload.py" linenums="22"
+```python title="experiments/workload.py" linenums="21"
 started = monotonic()
-with MongoClient(manifest["uri"], serverSelectionTimeoutMS=10000) as client:
-    workload, patterns = generate_workload(client[database][collection], **yanex.get_params())
+workload, patterns = generate_workload(
+    connection=MongoConnection(manifest["uri"]),
+    collection=MongoCollectionRef(database, collection),
+    **yanex.get_params(),
+)
 
 for i, pattern in enumerate(patterns):
     print(f"> Pattern {i}: {pattern}")
 ```
 
-The script connects to the server identified by the manifest.
+The script builds the same two BONDI objects we used in the notebook.
+The reusable function opens the executor to sample the collection.
 `**yanex.get_params()` expands the configuration dictionary into keyword
 arguments. For example, `num_patterns: 5` becomes `num_patterns=5`.
 The script prints the patterns so we can inspect them as the experiment runs.
 
 ### Save the workload and patterns
 
-```python title="experiments/workload.py" linenums="30"
+```python title="experiments/workload.py" linenums="32"
 yanex.save_artifact(workload, "workload.jsonl", saver=Workload.save)
 
 # For the patterns, we serialize them as a list of dictionaries and save as `.jsonl` format.
@@ -339,7 +389,7 @@ Use `yanex list` to find your completed preparation run. **Replace
 yanex run workload.py -c configs/workload.yaml -D prepare=15067bff --name "2-workload"
 ```
 
-The new option `-D prepare=15067bff` assigns that run to the `prepare`
+The new option `-D prepare=15067bff` (`-D` is short for `--depends-on`) assigns that run to the `prepare`
 dependency checked by the script. Look for five printed patterns and
 the following message.
 
@@ -355,6 +405,7 @@ the following message.
 
 ## Inspect the saved queries
 
+Run `yanex list` to see both runs and their IDs.
 Run `yanex show` followed by the workload ID to check the metrics.
 Use `yanex open` with the same ID to browse the artifacts. You can also
 inspect them in Python without contacting MongoDB.
@@ -397,8 +448,8 @@ Try inspecting its `sort`, `projection`, `skip` and `limit` attributes too.
         ```
 
 2. Generate another workload with a single filter field per query.
-   Override `max_predicates` from the terminal without editing the YAML.
-   How do the patterns compare with the original run?
+   Override `max_predicates` with the `--param` option from the terminal
+   without editing the YAML. How do the patterns compare with the original run?
 
     ??? tip "Show one solution"
 
@@ -409,7 +460,8 @@ Try inspecting its `sort`, `projection`, `skip` and `limit` attributes too.
         ```
 
         Inspect the new run's artifacts. Keep the original `2-workload`
-        ID for the main comparison.
+        ID for the main comparison. You can delete the new run with `yanex delete <id>`
+        if you no longer need it.
 
 ## Next steps
 
