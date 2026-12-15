@@ -1,7 +1,7 @@
 # Installation
 
 We'll set up two things on your computer. **Docker** will run the MongoDB
-server, and a **Python environment** will contain the tools we use to run
+server, and a **virtual Python environment** will contain the tools we use to run
 experiments and analyse the results.
 
 You only need to install the project once. If you've already done that,
@@ -9,13 +9,13 @@ skip to [Returning to the project](#returning-to-the-project).
 
 ## What you'll need
 
-- [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose
   for BONDI's local database deployments. BONDI will set up MongoDB for you.
-- [Git](https://git-scm.com/downloads) to download the project.
-- **Either** [uv](https://docs.astral.sh/uv/) **or** [pip](https://pip.pypa.io/)
+- [Git](https://git-scm.com/install/) to download the project.
+- **Either** [uv](https://docs.astral.sh/uv/) **or** [pip](https://pip.pypa.io/en/stable/)
   to install the Python packages. We'll choose one in step 3.
 - A code editor. We recommend [Visual Studio Code](https://code.visualstudio.com/)
-  for exploring the Python code and working with the analysis notebook.
+  for exploring the Python code and working with the analysis notebooks.
 
 Open a terminal in the folder where you'd like to keep the project.
 Run the commands below one line at a time, using the instructions for your
@@ -35,7 +35,7 @@ operating system.
 
 ## 1. Install and start Docker
 
-On **macOS or Windows**, [download Docker Desktop](https://docs.docker.com/get-started/get-docker/),
+On **macOS or Windows**, [download Docker Desktop](https://docs.docker.com/get-docker/),
 install it and open the application. Wait for the Docker engine to start.
 
 On **Linux**, you can use Docker Desktop or install
@@ -71,7 +71,7 @@ you conduct the database experiments.
 
 ## 2. Download the project
 
-[Install Git](https://git-scm.com/downloads) if you haven't already.
+[Install Git](https://git-scm.com/install/) if you haven't already.
 Git keeps track of changes to code. We'll use it to download a local copy
 of the demo project.
 
@@ -94,9 +94,9 @@ this project's Python packages separate from those of other projects.
 
 ??? question "Why use a virtual environment?"
 
-    Imagine that an older experiment requires pandas 2 and a new one uses
+    Imagine that an older Python project requires pandas 2 and a new one uses
     pandas 3. With a separate environment for each project, you can work on
-    both experiments without upgrading or downgrading pandas each time.
+    both without upgrading or downgrading pandas each time.
 
     **Creating** the environment sets up its own Python interpreter and a
     place to install packages. **Activating** it tells the current terminal
@@ -106,7 +106,8 @@ this project's Python packages separate from those of other projects.
 
     Learn more in the [Python tutorial on virtual environments](https://docs.python.org/3/tutorial/venv.html).
 
-**Choose one tab below.** We recommend **uv** because it can install Python,
+To create the virtual environment and install the dependencies, we need
+to use a Python package manager. We recommend **uv** because it can install Python,
 create the environment and install the package versions recorded for this
 project in a single command. **pip** is Python's standard package installer.
 If you already use it, you can create the environment with Python's `venv`
@@ -207,7 +208,7 @@ yanex --version
 
 You should see a Python version, the message **Installation successful**
 and a Yanex version. The middle command asks Python to load BONDI, the
-demo project's own code and Yanex. It doesn't start a database.
+demo project's own code and Yanex.
 
 ??? failure "A command or Python package is missing"
 

@@ -218,14 +218,16 @@ scale to larger and evolving research projects.
 | [`experiments/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/experiments) | Scripts that run experiments and record their results |
 | [`experiments/configs/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/experiments/configs) | Settings we can change without editing the scripts |
 | [`tests/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/tests) | Automated checks for the functions and scripts |
-| [`notebooks/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/notebooks) | An interactive analysis of the saved results |
+| [`notebooks/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/notebooks) | Jupyter notebooks for analysing benchmark results and investigating individual query performance |
 | [`docs/`](https://github.com/relaxed-constraints/bondi-demo-project/tree/main/docs) | The documentation you're reading |
 
 ### Writing reusable code
 
-[BONDI](https://relaxed-constraints.github.io/bondi/) provides the database
-operations. [Yanex](https://relaxed-constraints.github.io/yanex/) manages
-experiment runs. Our experiment scripts bring the two together.
+[BONDI](https://relaxed-constraints.github.io/bondi/) provides the core database
+operations like setting up a deployment, inserting data and executing workloads.
+[Yanex](https://relaxed-constraints.github.io/yanex/) manages experiment runs,
+logs results and stores artifacts. It also provides utilities to access the results.
+Our experiment scripts bring the two together.
 
 In this diagram, each arrow points from a tool or package to code that uses it.
 
@@ -237,7 +239,7 @@ flowchart BT
     P --> E[Experiment scripts]
     B --> E
     Y[Yanex] --> E
-    Y --> N[Analysis notebook]
+    Y --> N[Analysis notebooks]
 ```
 
 For [data preparation](2_preparation.md), the script calls BONDI directly.
@@ -247,21 +249,26 @@ For example, the project contains two files named `workload.py`.
 They have different jobs.
 
 - [`src/bondi_demo/workload.py`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/src/bondi_demo/workload.py)
-  defines a function that takes a MongoDB collection and generation settings.
+  defines a function `generate_workload()` that takes connection settings, a collection
+  reference and generation settings.
   It samples the collection, uses BONDI to generate queries and returns
   the workload and patterns.
 - [`experiments/workload.py`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/experiments/workload.py)
-  gets the settings from Yanex, opens the database connection, calls the
-  function and saves the outputs.
+  reads the dataset manifest and generation settings from Yanex, calls
+  the function and saves the outputs.
 
 Here's how you could call the same function in a notebook once you have
-a MongoDB collection.
+prepared the collection using the default settings.
 
 ```python
+from bondi import MongoConnection
+from bondi.mongodb import MongoCollectionRef
+
 from bondi_demo.workload import generate_workload
 
 workload, patterns = generate_workload(
-    collection,
+    connection=MongoConnection("mongodb://127.0.0.1:27017/"),
+    collection=MongoCollectionRef("bondi_demo", "electric_vehicles"),
     num_patterns=5,
     instances_per_pattern=20,
     include_fields=["Make", "Model Year", "City", "State", "Color"],
@@ -271,7 +278,7 @@ workload, patterns = generate_workload(
 !!! tip "Keep file handling in the caller"
 
     When practical, pass inputs to reusable functions as arguments and
-    return the results. Let the calling script read configuration files
+    return the results as Python objects. Let the calling script read configuration files
     and decide what to save to disk. A test can then inspect the returned
     workload directly, and a notebook can explore it without creating an
     experiment directory.
@@ -295,7 +302,8 @@ We can use that ID to look up a run and trace its inputs.
 ### Connecting experiments
 
 The previous diagram showed which code uses which tools. Here the arrows
-show **how outputs from one run become inputs to the next**. The script names correspond
+show **how outputs from one run become inputs to the next**. Yanex allows us to chain together
+experiment runs by specifying dependencies between them. The script names correspond
 to the files under `experiments/` in the project directory.
 
 ```mermaid
@@ -314,20 +322,24 @@ Preparation saves a **dataset manifest**, a file that tells later scripts
 where to find the populated collection. Workload generation reads that
 manifest and saves the queries in `workload.jsonl`.
 
-We run **one benchmark script three times** with different `index_set` configurations.
+We run **one benchmark script three times** with different `index_set` configurations (baseline, single, compound).
 All three runs depend on the same workload run. Yanex can follow that
 dependency back another step to retrieve the original dataset manifest too.
 
 Suppose we want to try a fourth index set. As long as the database is
 available and the data hasn't changed, we can reuse the saved workload
-and run just one more benchmark. The manifest points to the live collection.
-It doesn't contain a snapshot of the data.
+and run just one more benchmark.
+
+The **dataset manifest** records which dataset we loaded and where to
+find the collection. A **snapshot** would preserve the data as it was
+when we loaded it. We only save the manifest, so if someone changes the
+collection, the same saved queries could return different results.
 
 ### Exploring results interactively
 
 The dashed box represents two [Jupyter notebooks](https://jupyter.org/).
-We can run its Python code one section at a time, inspect the output
-and decide what to investigate next.
+We can run its Python code one section at a time, inspect the output visually
+as tables and charts, and interact with the result data dynamically.
 
 Each notebook reads the saved results independently through Yanex. We'll use
 [pandas](https://pandas.pydata.org/docs/) to group timings by query pattern

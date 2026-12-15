@@ -1,18 +1,21 @@
 """Generate a workload from observed values in a MongoDB collection."""
 
+from bondi import MongoConnection
 from bondi.mongodb import (
+    MongoAggregateQuery,
     MongoCollectionRef,
+    MongoExecutor,
     MongoGenerationConfig,
     MongoQueryPattern,
     MongoWorkloadGenerator,
 )
 from bondi.schema import Schema
 from bondi.workload import Workload
-from pymongo.collection import Collection
 
 
 def generate_workload(
-    collection: Collection,
+    connection: MongoConnection,
+    collection: MongoCollectionRef,
     *,
     num_patterns: int = 5,
     instances_per_pattern: int = 20,
@@ -25,7 +28,8 @@ def generate_workload(
     """Sample schema values and generate find queries without selectivity constraints.
 
     Args:
-        collection: The MongoDB collection to generate the workload from.
+        connection: BONDI connection settings for the MongoDB instance.
+        collection: Database and collection to sample and target with generated queries.
         num_patterns: The number of query patterns to generate.
         instances_per_pattern: The number of query instances per pattern.
         min_predicates: The minimum number of predicates per query.
@@ -38,13 +42,19 @@ def generate_workload(
         A tuple containing the generated workload and the list of query patterns.
     """
 
-    # sample documents from the MongoDB collection to infer the schema
-    with collection.aggregate([{"$sample": {"size": sample_size}}]) as documents:
-        schema = Schema.from_documents(documents, values="distinct")
+    # Sample documents from the target collection.
+    query = MongoAggregateQuery(
+        collection=collection,
+        pipeline=[{"$sample": {"size": sample_size}}],
+    )
+    with MongoExecutor.from_connection(connection) as executor:
+        result = executor.run(query, collect_results=True)
 
-    # generate a random workload
+    # Infer the schema and retain distinct field values for query generation.
+    schema = Schema.from_documents(result.documents, values="distinct")
+
     generator = MongoWorkloadGenerator(
-        collection=MongoCollectionRef(collection.database.name, collection.name),
+        collection=collection,
         schema=schema,
         config=MongoGenerationConfig(
             min_predicates=min_predicates,
@@ -54,6 +64,7 @@ def generate_workload(
             sort_probability=0.5,  # fixed for these experiments
         ),
     )
+
     workload, patterns = generator.generate(
         num_patterns=num_patterns,
         instances_per_pattern=instances_per_pattern,

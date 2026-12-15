@@ -76,7 +76,7 @@ for strategy in order:
 
 The `filters` dictionary describes the runs we want. Python expands
 `**filters` into keyword arguments, so we can pass the same criteria to
-two functions in the [Yanex Results API](https://github.com/rueckstiess/yanex/blob/main/docs/results-api.md).
+two functions in the [Yanex Results API](https://relaxed-constraints.github.io/yanex/api/results/).
 
 Here, `yr.get_experiments()` returns experiment objects. The wildcard in
 `3-benchmark-*` matches any suffix. The loop then looks for exactly one

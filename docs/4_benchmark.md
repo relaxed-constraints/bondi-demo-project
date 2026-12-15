@@ -145,6 +145,11 @@ The measurement function can run independently of Yanex.
 
 ### Create a MongoDB executor
 
+In [Generate workloads](3_workload.md#sample-documents-and-infer-a-schema),
+we used `MongoExecutor.run()` to execute one aggregation query and collect
+the sampled documents. Here we'll use `run_workload()` to execute a whole
+pass and record timings without retaining the returned documents.
+
 ```python title="src/bondi_demo/benchmark.py" linenums="46"
 with MongoExecutor.from_connection(
     connection,
@@ -373,12 +378,15 @@ Make sure the prepared MongoDB deployment is running. Open a terminal in
 `experiments/` with the project environment activated. Run `yanex list`
 and find the ID of your original **workload generation** run (`2-workload`).
 
-!!! warning "Use the dedicated demo collection and run sequentially"
+!!! warning "Execute the benchmark runs sequentially"
 
-    Each experiment replaces the secondary indexes on the same collection.
-    Keep the runs sequential so they don't change each other's indexes.
-    The final run leaves its indexes in place. If a build fails partway
-    through, the collection may have only some of the requested indexes.
+    Yanex supports both sequential and parallel execution of experiments.
+    The default is sequential, which we need to use for this benchmark to
+    avoid conflicts between the different index sets.
+
+    Always consider whether it is safe to run experiments in parallel or
+    whether it could cause conflicts or impact the metrics you are trying to measure.
+
 
 Replace `a1b2c3d4` with your **workload ID** and run this command.
 

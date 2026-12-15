@@ -16,17 +16,28 @@ Open these two files in your editor to follow along.
 
 Note that the included implementation is already complete.
 The blocks labelled with filenames
-below are excerpts to read. You don't need to copy, edit or execute them.
+below are excerpts to read. You don't need to copy or edit them.
 When you're ready, [run the experiment](#run-your-first-experiment) from
 the terminal, then try a few queries yourself.
 
-!!! tip "When should we write a reusable function?"
+!!! tip "When should we write our own reusable functions?"
 
-    BONDI already provides the two operations we need here, so we call
-    them directly in the experiment script. In [Generate a workload](3_workload.md)
-    we'll combine sampling, schema inference and query generation into a
-    procedure we can also use in a notebook. That's where we'll introduce
-    our first reusable function in `bondi_demo`.
+    Whether to combine several operations into a reusable function depends
+    on the complexity of the task and whether we expect to perform it in
+    other contexts, such as an interactive notebook, an automated test or
+    another experiment.
+
+    In this preparation step, deploying MongoDB and loading a dataset are
+    straightforward operations already provided by BONDI's API. We can
+    call these functions directly from the experiment script. If our data
+    preparation involved additional steps, such as cleaning, transforming
+    or validating the data, we might choose to encapsulate those steps in
+    a reusable function in the `bondi_demo` package.
+
+    In [Generate workloads](3_workload.md), we'll combine sampling,
+    schema inference and query generation into a single procedure that
+    we may also want to run interactively in a notebook. That's where
+    we'll introduce our first reusable function in `bondi_demo`.
 
 ## Understand the configuration
 
@@ -72,6 +83,27 @@ The name `train` comes from the way the publisher organised the data for machine
 Here we're using just the `train` records to benchmark queries.
 
 The final two settings control how BONDI writes the documents.
+
+??? tip "Why store parameters in a separate config file?"
+
+    A good practice when designing experiments is to keep any parameter
+    that we might want to change during our research in a configuration
+    file rather than hard-coding it in the source code.
+
+    This allows us to run the same experiment with different settings
+    without modifying the implementation. We can either edit the YAML
+    file or override individual parameters on the command line using
+    Yanex's `--param` option.
+
+    Separating parameters from code also helps with **reproducibility**.
+    Yanex records the parameter values used in each experiment, including
+    any command-line overrides. Even if we change the configuration file
+    later, we can still look up the exact settings used in an earlier run
+    and compare them across experiments.
+
+    If we hard-coded these values and edited the source code between
+    runs, keeping track of which settings produced which results would
+    be considerably more difficult.
 
 ## Walk through the experiment script
 
@@ -188,10 +220,6 @@ count = result.destinations[namespace]
 print(f"> Imported {count} records into {namespace}")
 ```
 
-We can use the same script for datasets of different sizes without knowing
-the record count in advance. After the run, we'll compare the reported count
-with the number of documents in MongoDB.
-
 ### Record the results
 
 The next experiment needs to know which collection to sample. We record
@@ -216,14 +244,14 @@ yanex.log_metrics({"imported_records": count})
 
 We save two outputs for different purposes.
 
-- **Metric.** `imported_records` lets us compare counts across runs.
+- **Metric.** `imported_records` lets us compare dataset sizes across runs.
 - **Artifact.** `dataset_manifest.json` is a file the next experiment can
   read to find the collection without copying connection details by hand.
 
-??? question "How can we test this script without starting MongoDB?"
+??? question "How can we write tests for this script without starting MongoDB?"
 
     [`tests/test_prepare_experiment.py`](https://github.com/relaxed-constraints/bondi-demo-project/blob/main/tests/test_prepare_experiment.py)
-    substitutes simulated deployment and loading calls for the real ones.
+    substitutes simulated deployment and loading calls for the real ones. This is called **mocking**.
     We can check that a different configuration reaches BONDI and that the
     script saves no metric or manifest if the loader raises an error.
 
@@ -231,17 +259,6 @@ We save two outputs for different purposes.
 
 Complete [Installation](installation.md), activate the project's Python
 environment and make sure Docker is running. Start in the project root.
-
-!!! warning "Check the destination before running"
-
-    The supplied `mode: replace` replaces **all documents** in
-    `bondi_demo.electric_vehicles` on the `bondi-demo` deployment.
-    Existing indexes remain in place. Use a dedicated demo collection.
-    Set `mode: create` if you want the import to stop when the collection
-    already contains data.
-
-    Run only one import at a time. An interrupted import can leave a
-    partially populated collection.
 
 Run these commands in your terminal.
 
@@ -267,25 +284,26 @@ image and Hugging Face caches the dataset. Look for output like this.
 ✓ Experiment completed successfully: 15067bff
 ```
 
+!!! tip "`yanex run` help"
+
+    Run `yanex run --help` to see all available options for the `yanex run` command.
+    It will also show short notations for the options, such as `-c` for `--config`,
+    which we'll use in the subsequent steps.
+
+
 !!! tip "Keep your experiment ID"
 
     `1-prepare` is the name we chose. `15067bff` is an example of the
     unique ID Yanex assigns to a run. Substitute **your own ID** in the
     examples below. We'll use it again when we generate the workload.
 
-??? failure "BONDI reports a conflicting deployment"
-
-    A saved deployment named `bondi-demo` may already use a different
-    port or MongoDB version. Run `bondi deployment status bondi-demo` to
-    inspect it. BONDI rejects conflicting settings. Check which deployment
-    you're working with before changing anything.
 
 ## Inspect the results
 
 ### Check the collection directly
 
 In the same terminal, enter `python` to start an interactive Python session.
-Use [PyMongo](https://pymongo.readthedocs.io/), the MongoDB driver for Python,
+Use [PyMongo](https://pymongo.readthedocs.io/en/stable/), the MongoDB driver for Python,
 to count the documents independently of the loader. The example uses the
 default port and namespace. Adjust them if you changed the configuration.
 **Try this in the Python session** or in a notebook using the project's environment.
@@ -346,20 +364,12 @@ will look similar to this.
 }
 ```
 
-??? question "Could we reproduce the exact dataset from this manifest?"
-
-    The manifest records the source and where the data was loaded. It points
-    to a live collection whose contents can change. The loader uses the
-    repository's default revision, and the count alone can't tell us whether
-    individual records have changed. For an exact reproduction, we could
-    pin the source revision and verify a checksum of the input data.
-
 ## Exercises
 
 Try these in a Python session or notebook using the project's environment.
 The examples assume you use your own experiment ID and the default deployment.
 
-1. Retrieve the manifest using the [Yanex Results API](https://github.com/rueckstiess/yanex/blob/main/docs/results-api.md).
+1. Retrieve the manifest using `get_experiment()`, `load_artifact()` and `get_metric()` from the [Yanex Results API](https://relaxed-constraints.github.io/yanex/api/results/).
    Does its `population` match the `imported_records` metric?
 
     ??? tip "Show one solution"
@@ -369,7 +379,7 @@ The examples assume you use your own experiment ID and the default deployment.
 
         experiment = yr.get_experiment("15067bff")
         manifest = experiment.load_artifact("dataset_manifest.json")
-        recorded_count = experiment.get_metrics()["imported_records"].iloc[0]
+        recorded_count = experiment.get_metric("imported_records")
         print(manifest["population"], recorded_count)
         ```
 
@@ -386,8 +396,9 @@ The examples assume you use your own experiment ID and the default deployment.
             print(client[database][name].count_documents({"Make": "TESLA"}))
         ```
 
-3. Optional practice with deployment management. Stop the demo deployment
-   using Python, then restart it from the terminal and check the count again.
+3. Optional practice with deployment management. Stop the demo deployment via Python
+   using [BONDI's Deployment API](https://relaxed-constraints.github.io/bondi/reference/deployment/),
+   then restart it from the terminal (using the `bondi` CLI) and check the count again.
 
     ??? tip "Show one solution"
 
@@ -412,6 +423,6 @@ The examples assume you use your own experiment ID and the default deployment.
 
 ## Next steps
 
-Leave MongoDB running. In [Generate a workload](3_workload.md), we'll use
+Leave MongoDB running. In [Generate workloads](3_workload.md), we'll use
 your preparation experiment ID to retrieve the manifest and generate queries
 against the collection you just populated.

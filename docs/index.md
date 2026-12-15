@@ -1,10 +1,9 @@
 # BONDI Demo Project
 
-How much faster can MongoDB answer a query if we add an index? Will the same
-index help when we change the query?
+How does the choice of indexes affect the performance of a MongoDB workload? Does the indexing strategy that performs best overall also benefit every individual query?
 
 In this hands-on tutorial, we'll investigate those questions using a dataset of electric
-vehicle registrations from New York State. Along the way, we'll learn two orthogonal concepts:
+vehicle registrations from New York State. Along the way, we'll learn two complementary skills:
 
   1. how to **run a database benchmark with [BONDI](https://relaxed-constraints.github.io/bondi/)**
   2. how to **organise a research codebase** for experimentation, reproducibility and publication.
@@ -17,17 +16,19 @@ search to a particular make and model year. Would a single index on both
 fields help more than separate indexes on each field?
 
 A **benchmark** measures performance under specified conditions. For ours,
-we'll generate a **workload** of 100 queries and measure how long MongoDB
-takes to run them under three indexing strategies.
+we'll generate a **workload** of 100 queries and measure how long it takes our
+Python application to execute the workload and retrieve the results under
+three different indexing strategies.
 
-MongoDB automatically creates an index on the unique identifier (`_id`) of
-each document in our collection. We keep that index in all three runs.
-
-| Strategy | Indexes |
+| Strategy | Additional indexes |
 | --- | --- |
-| Baseline | None (only the default `_id` index) |
+| Baseline | None |
 | Single-field | Five separate indexes, one each on make, model year, city, state and colour |
 | Compound | Four indexes that each cover several fields, such as make and model year together |
+
+!!! info "MongoDB's default `_id` index"
+    MongoDB automatically creates an index on the unique identifier (`_id`) of each document in our collection. We keep that index in all three runs and vary only the secondary indexes.
+
 
 ## How the experiment works
 
@@ -56,9 +57,9 @@ leave some queries slower.
 ![Measured workload times for one example sweep](images/workload-times.png)
 
 In this example, single-field indexes gave a 3.28× speedup over the baseline.
-Each dot represents one measured pass. Your queries and results may differ.
-The [optional investigation](6_investigation.md) shows how to find out which
-patterns account for most of the time in your own run.
+Each dot represents one measured pass. Since queries are generated randomly,
+your queries and results may differ. The [optional investigation](6_investigation.md)
+shows how to find out which patterns account for most of the time in your own run.
 
 ## What you'll learn
 
@@ -72,11 +73,14 @@ a research question to measurements you can examine query by query.
 
 ### Organise reproducible research
 
+Additionally, we'll emphasise software development practices that make our research reproducible
+and easier to extend.
+
 - **Reuse code.** We'll see how small Python functions fit together in the
   [project's core package](1_overview.md). Experiment scripts call these
   functions, and automated tests check them independently.
 - **Track experiments.** We'll use [Yanex](https://relaxed-constraints.github.io/yanex/)
-  to run scripts from the command line and record their settings and outputs.
+  to run experiment scripts from the command line and record their settings and outputs.
   We'll trace each benchmark back to the workload and dataset it used.
 - **Explore results.** In two interactive [Jupyter notebooks](https://jupyter.org/),
   we'll [analyse the saved measurements](5_analysis.md) without running the
@@ -92,7 +96,7 @@ Python's package management tools.
 
 - **To run the experiment**, start with [Installation](installation.md).
 - **To read through it first**, go straight to the [Tutorial overview](1_overview.md)
-  for a look at the data and how the code fits together.
+  to learn more about the data, the experiment design and how the code implements the benchmark.
 
 ## Beyond the tutorial
 
